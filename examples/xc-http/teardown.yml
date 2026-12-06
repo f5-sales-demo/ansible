@@ -1,0 +1,5 @@
+---
+- name: Remove pilot configuration
+  ansible.builtin.import_playbook: lifecycle.yml
+  vars:
+    xc_action: teardown

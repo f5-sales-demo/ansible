@@ -1,0 +1,11 @@
+{
+  "xc_api_url": "https://tenant.example.com",
+  "xc_namespace": "ansible-sandbox",
+  "xc_run_id": "sample-1",
+  "xc_hostname": "pilot.example.com",
+  "xc_origin": "origin.example.com",
+  "xc_origin_port": 80,
+  "xc_route_weight": 1,
+  "xc_health_path": "/",
+  "xc_expected_body": "replace-with-the-exact-origin-response"
+}

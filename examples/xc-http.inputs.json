@@ -1,0 +1,10 @@
+{
+  "apiUrl": "https://tenant.example.com",
+  "namespace": "ansible-sandbox",
+  "runId": "sample-1",
+  "hostname": "pilot.example.com",
+  "origin": "origin.example.com",
+  "originPort": 80,
+  "healthPath": "/",
+  "expectedBody": "replace-with-the-exact-origin-response"
+}

@@ -1,0 +1,9 @@
+---
+- name: Select the current writable fields for comparison
+  ansible.builtin.set_fact:
+    xc_current_spec: >-
+      {{ xc_read.json.replace_form.spec | default(xc_read.json.spec | default({})) if xc_read.status == 200 else {} }}
+
+- name: Compare the pilot-managed fields
+  ansible.builtin.set_fact:
+    xc_changed_fields: "{{ lookup('ansible.builtin.template', 'changed-fields.json.j2') | from_json }}"

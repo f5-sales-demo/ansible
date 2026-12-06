@@ -1,0 +1,66 @@
+---
+- name: Require a writable form and resource version before replacing
+  ansible.builtin.assert:
+    that:
+      - xc_read.json.replace_form.spec | default(none) is mapping
+      - xc_read.json.replace_form.metadata | default(none) is mapping
+      - xc_read.json.resource_version | default(none) is string
+      - xc_read.json.resource_version | length > 0
+    quiet: true
+    fail_msg: "{{ xc_target }} has no usable replace_form or resource_version. Inspect XC readback before proceeding."
+  when: xc_operation == 'replace'
+
+- name: "Send {{ xc_operation }} for {{ xc_target }}"
+  ansible.builtin.uri:
+    url: "{{ xc_namespace_url }}/{{ xc_resource.kind }}{{ '' if xc_operation == 'create' else '/' ~ xc_resource.name }}"
+    method: "{{ {'create': 'POST', 'replace': 'PUT', 'delete': 'DELETE'}[xc_operation] }}"
+    headers: "{{ xc_api_headers }}"
+    body_format: json
+    body: >-
+      {{ {'metadata': xc_identity | combine({'labels': {xc_owner_label: xc_run_id}}), 'spec': xc_resource.spec}
+         if xc_operation == 'create'
+         else {'metadata': xc_read.json.replace_form.metadata | combine(xc_identity),
+               'spec': xc_current_spec | combine(xc_changed_fields, recursive=true),
+               'resource_version': xc_read.json.resource_version} if xc_operation == 'replace'
+         else omit }}
+    status_code: [200, 201, 204]
+    follow_redirects: none
+    unredirected_headers: [Authorization]
+    use_netrc: false
+    validate_certs: true
+    timeout: 15
+  vars:
+    xc_identity:
+      name: "{{ xc_resource.name }}"
+      namespace: "{{ xc_namespace }}"
+  register: xc_write
+  changed_when: false
+  failed_when: false
+  no_log: true
+  when: not ansible_check_mode
+
+- name: "Check the {{ xc_operation }} response for {{ xc_target }}"
+  ansible.builtin.assert:
+    that: xc_write.status | default(-1) in [-1, 200, 201, 204, 500, 502, 503, 504] or (xc_operation == 'delete' and xc_write.status == 404)
+    quiet: true
+    fail_msg: >-
+      {{ xc_operation }} {{ xc_target }} failed (HTTP {{ xc_write.status | default(-1) }}).
+      {{ 'Conflict or stale resource_version. Inspect the current object before rerunning.' if xc_write.status == 409
+        else 'XC throttled the request. Retry after the rate limit clears.' if xc_write.status == 429
+        else 'Check XC API access and the requested configuration.' }}
+
+- name: Read the resource again to resolve the write outcome
+  ansible.builtin.include_tasks: observe.yml
+
+- name: Compare the independently read configuration after writing
+  ansible.builtin.include_tasks: compare.yml
+  when: xc_operation != 'delete'
+
+- name: "Confirm {{ xc_operation }} by readback for {{ xc_target }}"
+  ansible.builtin.assert:
+    that: (xc_read.status == 404) if xc_operation == 'delete' else (xc_read.status == 200 and not xc_changed_fields)
+    quiet: true
+    fail_msg: >-
+      {{ xc_operation }} {{ xc_target }} returned HTTP {{ xc_write.status | default(-1) }}.
+      Independent GET did not confirm the desired state. Inspect before retrying.
+  changed_when: xc_write.status != 404

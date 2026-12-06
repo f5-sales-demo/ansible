@@ -1,0 +1,5 @@
+---
+- name: Verify pilot configuration and traffic
+  ansible.builtin.import_playbook: lifecycle.yml
+  vars:
+    xc_action: verify

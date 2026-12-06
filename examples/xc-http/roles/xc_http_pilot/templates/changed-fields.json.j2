@@ -1,0 +1,26 @@
+{# Preserve API defaults and unowned fields when the managed values already match. #}
+{%- macro project(current, desired) -%}
+  {%- if current is mapping and desired is mapping and desired -%}
+    {
+    {%- for key, value in desired.items() if key in current -%}
+      {{ key | to_json }}:{{ project(current[key], value) }}{{ ',' if not loop.last else '' }}
+    {%- endfor -%}
+    }
+  {%- elif current is sequence and current is not string and current is not mapping
+        and desired is sequence and desired is not string and desired is not mapping
+        and current | length == desired | length -%}
+    [
+    {%- for value in desired -%}
+      {{ project(current[loop.index0], value) }}{{ ',' if not loop.last else '' }}
+    {%- endfor -%}
+    ]
+  {%- else -%}
+    {{ current | to_json }}
+  {%- endif -%}
+{%- endmacro -%}
+{
+{%- for key, value in xc_resource.spec.items()
+    if key not in xc_current_spec or (project(xc_current_spec[key], value) | from_json) != value -%}
+  {{ key | to_json }}:{{ value | to_json }}{{ ',' if not loop.last else '' }}
+{%- endfor -%}
+}

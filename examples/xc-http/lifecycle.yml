@@ -1,0 +1,8 @@
+---
+- name: Manage the XC HTTP pilot
+  hosts: localhost
+  gather_facts: false
+  vars_files:
+    - pilot-vars.json
+  roles:
+    - xc_http_pilot

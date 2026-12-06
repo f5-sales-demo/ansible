@@ -1,0 +1,36 @@
+---
+xc_dns_label: '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\Z'
+xc_dns_name: '^(?=.{1,253}\Z)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?\Z'
+xc_ipv4: '^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\Z'
+xc_namespace_url: "{{ xc_api_url }}/api/config/namespaces/{{ xc_namespace }}"
+xc_pool_name: "ansible-{{ xc_run_id }}-pool"
+xc_lb_name: "ansible-{{ xc_run_id }}-http"
+xc_owner_label: ansible-pilot
+xc_api_headers:
+  Authorization: "APIToken {{ lookup('ansible.builtin.env', 'XCSH_API_TOKEN') }}"
+  Accept: application/json
+xc_resources:
+  - kind: origin_pools
+    name: "{{ xc_pool_name }}"
+    spec:
+      origin_servers: >-
+        {{ [{'public_ip': {'ip': xc_origin}}] if xc_origin is match(xc_ipv4)
+           else [{'public_name': {'dns_name': xc_origin}}] }}
+      port: "{{ xc_origin_port }}"
+      no_tls: {}
+      same_as_endpoint_port: {}
+  - kind: http_loadbalancers
+    name: "{{ xc_lb_name }}"
+    spec:
+      domains:
+        - "{{ xc_hostname }}"
+      http:
+        port: 80
+        dns_volterra_managed: true
+      default_route_pools:
+        - pool:
+            name: "{{ xc_pool_name }}"
+            namespace: "{{ xc_namespace }}"
+          weight: "{{ xc_route_weight | default(1) }}"
+          priority: 1
+      advertise_on_public_default_vip: {}

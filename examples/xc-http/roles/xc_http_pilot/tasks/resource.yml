@@ -1,0 +1,34 @@
+---
+- name: Read the current resource before selecting an operation
+  ansible.builtin.include_tasks: observe.yml
+
+- name: Compare desired fields with the current configuration
+  ansible.builtin.include_tasks: compare.yml
+  when: xc_action != 'teardown'
+
+- name: Select the resource operation
+  ansible.builtin.set_fact:
+    xc_operation: >-
+      {{ ('delete' if xc_read.status == 200 else 'none') if xc_action == 'teardown'
+         else 'create' if xc_read.status == 404 else 'replace' if xc_changed_fields else 'none' }}
+
+- name: "Report the planned operation for {{ xc_resource.kind }}/{{ xc_resource.name }}"
+  ansible.builtin.debug:
+    msg: "{{ xc_namespace }}/{{ xc_resource.kind }}/{{ xc_resource.name }}: {{ xc_operation }}"
+  changed_when: ansible_check_mode and xc_action in ['apply', 'teardown'] and xc_operation != 'none'
+
+- name: "Verify desired configuration for {{ xc_resource.kind }}/{{ xc_resource.name }}"
+  ansible.builtin.assert:
+    that: xc_operation == 'none'
+    quiet: true
+    fail_msg: "{{ xc_namespace }}/{{ xc_resource.kind }}/{{ xc_resource.name }} requires {{ xc_operation }}."
+  when: xc_action == 'verify'
+
+- name: Apply the selected resource operation
+  ansible.builtin.include_tasks: write.yml
+  vars:
+    xc_target: "{{ xc_namespace }}/{{ xc_resource.kind }}/{{ xc_resource.name }}"
+  when:
+    - xc_action in ['apply', 'teardown']
+    - not ansible_check_mode
+    - xc_operation != 'none'

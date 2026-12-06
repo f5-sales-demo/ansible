@@ -1,0 +1,55 @@
+---
+title: Generate and preview a project
+description: Set up the Ubuntu controller, supply sandbox inputs, and preview changes.
+sidebar:
+  order: 2
+---
+
+## Prepare the controller
+
+Use Ubuntu with Python 3.12 or later and an authorized F5 Distributed Cloud
+sandbox namespace. Choose a fresh hostname in a DNS zone managed by the tenant
+and available to the namespace. Supply an externally reachable HTTP demo
+origin that you control and the exact HTTP 200 response body for its health
+path.
+
+Use trusted playbooks and inventories. Ansible can run local code during
+inventory loading, syntax validation, and check mode. This example's preview
+only reads the F5 Distributed Cloud API.
+
+```sh
+git clone https://github.com/f5-sales-demo/ansible.git
+cd ansible
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+cp examples/xc-http.inputs.json .env.ansible-inputs.json
+```
+
+Edit `.env.ansible-inputs.json`. Set `apiUrl` to the tenant HTTPS origin, `namespace` to
+the existing namespace, and `runId` to a unique lowercase ID. Set `hostname`
+to the fresh public hostname, and set `origin`, `originPort`, `healthPath`,
+and `expectedBody` to match your demo origin.
+
+Load `XCSH_API_TOKEN` into the controller environment through your approved
+credential loader. Keep the token out of the input, inventory, playbooks,
+and command arguments.
+
+## Generate and preview
+
+```sh
+mkdir -p .artifacts
+python scripts/generate.py --input .env.ansible-inputs.json --output .artifacts/xc-http
+cd .artifacts/xc-http
+ansible-playbook -i inventory.yml apply.yml --syntax-check
+ansible-playbook -i inventory.yml inspect.yml
+ansible-playbook -i inventory.yml apply.yml --check
+```
+
+The generator requires an existing parent directory and creates a fresh
+project. A new run ID previews two creates. A coding assistant can run the
+same commands from the controller with your selected JSON input. If you use
+xcsh on that controller, pass `{"playbook":"apply.yml","inventory":"inventory.yml"}`
+to `/ansible validate` or `/ansible check` from the project directory.
+
+Continue with the [HTTP lifecycle](../lifecycle/).

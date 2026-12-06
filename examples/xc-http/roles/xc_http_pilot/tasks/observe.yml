@@ -1,0 +1,20 @@
+---
+- name: "Read {{ xc_resource.kind }}/{{ xc_resource.name }}"
+  ansible.builtin.include_tasks: read.yml
+  vars:
+    xc_read_url: "{{ xc_namespace_url }}/{{ xc_resource.kind }}/{{ xc_resource.name }}?response_format=2"
+    xc_target: "{{ xc_namespace }}/{{ xc_resource.kind }}/{{ xc_resource.name }}"
+
+- name: "Check the identity and ownership of {{ xc_resource.kind }}/{{ xc_resource.name }}"
+  vars:
+    xc_observed_metadata: "{{ xc_read.json.replace_form.metadata | default(xc_read.json.metadata | default({}), true) }}"
+  ansible.builtin.assert:
+    that:
+      - xc_observed_metadata is mapping
+      - xc_observed_metadata.name | default('') == xc_resource.name
+      - xc_observed_metadata.namespace | default('') == xc_namespace
+      - xc_observed_metadata.labels | default({}) is mapping
+      - xc_observed_metadata.labels[xc_owner_label] | default('') == xc_run_id
+    quiet: true
+    fail_msg: "{{ xc_namespace }}/{{ xc_resource.kind }}/{{ xc_resource.name }} exists with unexpected identity or ownership."
+  when: xc_read.status == 200

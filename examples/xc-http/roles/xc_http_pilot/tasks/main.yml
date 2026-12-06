@@ -1,0 +1,84 @@
+---
+- name: Validate pilot inputs
+  ansible.builtin.assert:
+    that:
+      - xc_action | default('') in ['inspect', 'apply', 'verify', 'teardown']
+      - xc_api_url is match('^https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?\Z')
+      - xc_namespace is match(xc_dns_label)
+      - xc_run_id is match('^[a-z0-9][a-z0-9-]{0,39}[a-z0-9]\Z')
+      - xc_hostname is match(xc_dns_name)
+      - xc_origin is match(xc_dns_name) or xc_origin is match(xc_ipv4)
+      - xc_hostname != xc_origin
+      - xc_origin_port is integer
+      - 1 <= xc_origin_port <= 65535
+      - xc_route_weight | default(1) is integer
+      - 1 <= xc_route_weight | default(1) <= 100
+      - xc_health_path is match('^/([a-zA-Z0-9._~/-])*\Z')
+      - xc_expected_body is string and xc_expected_body | length > 0
+    fail_msg: Review the generated pilot-vars.json and select a lifecycle playbook.
+
+- name: Require an XC API token in the controller environment
+  ansible.builtin.fail:
+    msg: Set XCSH_API_TOKEN in the Ansible controller environment.
+  when: not lookup('ansible.builtin.env', 'XCSH_API_TOKEN')
+
+- name: Confirm the sandbox namespace exists
+  ansible.builtin.include_tasks: read.yml
+  vars:
+    xc_read_url: "{{ xc_api_url }}/api/web/namespaces"
+    xc_target: "namespace {{ xc_namespace }}"
+    xc_read_codes: [200]
+
+- name: Confirm the token can see the named sandbox
+  ansible.builtin.assert:
+    that: xc_namespace in (xc_read.json['items'] | default([]) | map(attribute='name') | list)
+    quiet: true
+    fail_msg: "XC did not list {{ xc_namespace }} among the namespaces visible to this token."
+
+- name: Check ownership of both targets before changing either
+  ansible.builtin.include_tasks: observe.yml
+  loop: "{{ xc_resources }}"
+  loop_control:
+    loop_var: xc_resource
+    label: "{{ xc_resource.kind }}/{{ xc_resource.name }}"
+  when: xc_action in ['apply', 'teardown']
+
+- name: Inspect or reconcile XC resources
+  ansible.builtin.include_tasks: resource.yml
+  loop: "{{ (xc_resources | reverse | list) if xc_action == 'teardown' else xc_resources }}"
+  loop_control:
+    loop_var: xc_resource
+    label: "{{ xc_resource.kind }}/{{ xc_resource.name }}"
+
+- name: Verify public DNS and the HTTP response through XC
+  when: xc_action == 'verify'
+  block:
+    - name: Request the controlled origin through the pilot hostname
+      ansible.builtin.uri:
+        url: "http://{{ xc_hostname }}{{ xc_health_path }}"
+        follow_redirects: none
+        return_content: true
+        use_netrc: false
+        use_proxy: false
+        timeout: 10
+      register: xc_traffic
+      retries: 24
+      delay: 5
+      until:
+        - xc_traffic.status | default(-1) == 200
+        - xc_traffic.content | default('') == xc_expected_body
+      check_mode: false
+      failed_when: false
+      changed_when: false
+      no_log: true
+
+    - name: Confirm the public hostname serves the expected response
+      ansible.builtin.assert:
+        that:
+          - xc_traffic.status | default(-1) == 200
+          - xc_traffic.content | default('') == xc_expected_body
+        success_msg: "{{ xc_hostname }} resolved and served the expected origin response"
+        fail_msg: >-
+          {{ xc_hostname }} did not serve the expected response.
+          {{ 'No HTTP response. Check DNS and connectivity.' if xc_traffic.status | default(-1) == -1
+             else 'HTTP ' ~ xc_traffic.status ~ ' with an unexpected response.' }}

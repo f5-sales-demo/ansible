@@ -1,0 +1,58 @@
+---
+title: Run the HTTP lifecycle
+description: Apply, verify, update, and remove the HTTP load balancer and origin pool.
+sidebar:
+  order: 3
+---
+
+From the project created in the [quickstart](../quickstart/), apply the
+previewed changes and verify the public endpoint.
+
+```sh
+ansible-playbook -i inventory.yml apply.yml
+ansible-playbook -i inventory.yml verify.yml
+ansible-playbook -i inventory.yml apply.yml
+```
+
+The verification playbook checks both resources and waits for an HTTP 200
+with the configured response body through the public hostname. The repeat
+apply should report `changed=0`.
+
+Set `xc_route_weight` to `2` in `pilot-vars.json`. Run
+`ansible-playbook -i inventory.yml apply.yml --check` and expect one planned
+load balancer replacement. Apply, verify, and apply again. Weight changes
+the configuration while the single pool continues to receive all traffic.
+
+From xcsh, use `/ansible check` for previews and `/ansible run` for apply,
+verification, and teardown. Supply the playbook and inventory paths as a
+JSON object, for example `{"playbook":"verify.yml","inventory":"inventory.yml"}`.
+Use distinct run IDs and hostnames to compare direct and xcsh runs.
+
+## Remove the resources
+
+Run teardown even after a partial apply. It removes the load balancer first,
+then the origin pool.
+
+```sh
+ansible-playbook -i inventory.yml teardown.yml --check
+ansible-playbook -i inventory.yml teardown.yml
+```
+
+Independently query the tenant API for both exact names in the namespace.
+Expect HTTP 404 for `ansible-<runId>-http` under `http_loadbalancers` and
+`ansible-<runId>-pool` under `origin_pools`. Query an authoritative name
+server for the pilot hostname and confirm that the record has been removed.
+
+## How updates work
+
+The shared `ansible.builtin.uri` role checks the resource's namespace, name,
+and run label before it writes or deletes. The role compares the managed
+fields in the server's writable `replace_form`, preserves unrelated writable
+fields, and sends the server's `resource_version` on PUT. The managed domain,
+route-pool, and origin-server lists are authoritative. A stale version ends
+the run. If the write response is ambiguous, the role reads the resource
+again and checks the desired state before reporting success.
+
+The paths and replacement rules follow the F5 Distributed Cloud
+[OpenAPI release](https://github.com/f5-sales-demo/api-specs-enriched/releases/tag/v12.5.6)
+and its [concurrency manifest](https://github.com/f5-sales-demo/api-specs-enriched/releases/download/v12.5.6/concurrency_contracts.json).

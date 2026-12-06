@@ -1,0 +1,28 @@
+---
+- name: "GET {{ xc_target }}"
+  ansible.builtin.uri:
+    url: "{{ xc_read_url }}"
+    headers: "{{ xc_api_headers }}"
+    status_code: "{{ xc_read_codes | default([200, 404]) }}"
+    follow_redirects: none
+    unredirected_headers: [Authorization]
+    use_netrc: false
+    validate_certs: true
+    timeout: 15
+  check_mode: false
+  changed_when: false
+  failed_when: false
+  no_log: true
+  register: xc_read
+
+- name: "Check GET status for {{ xc_target }}"
+  ansible.builtin.assert:
+    that:
+      - xc_read.status | default(-1) in (xc_read_codes | default([200, 404]))
+      - xc_read.status != 200 or xc_read.json is mapping
+    quiet: true
+    fail_msg: >-
+      GET {{ xc_target }} failed (HTTP {{ xc_read.status | default(-1) }}).
+      {{ 'Check the token and its namespace access.' if xc_read.status | default(-1) in [401, 403]
+         else 'XC throttled the request. Retry after the rate limit clears.' if xc_read.status | default(-1) == 429
+         else 'Check the target, network, TLS trust, and XC API availability.' }}
