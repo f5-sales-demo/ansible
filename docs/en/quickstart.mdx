@@ -7,7 +7,7 @@ sidebar:
 
 ## Prepare the controller
 
-Use Ubuntu with Python 3.12 or later and an authorized F5 Distributed Cloud
+Use Ubuntu with Python 3.12 and an authorized F5 Distributed Cloud
 sandbox namespace. Choose a fresh hostname in a DNS zone managed by the tenant
 and available to the namespace. Supply an externally reachable HTTP demo
 origin that you control and the exact HTTP 200 response body for its health
@@ -20,7 +20,7 @@ only reads the F5 Distributed Cloud API.
 ```sh
 git clone https://github.com/f5-sales-demo/ansible.git
 cd ansible
-python3 -m venv .venv
+python3.12 -m venv .venv
 . .venv/bin/activate
 python -m pip install -r requirements.txt
 cp examples/xc-http.inputs.json .env.ansible-inputs.json
