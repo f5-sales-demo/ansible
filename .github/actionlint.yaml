@@ -1,0 +1,82 @@
+---
+self-hosted-runner:
+  labels:
+    - administration
+    - ansible
+    - api-protection
+    - api-specs
+    - api-specs-enriched
+    - api-specs-enriched-compute
+    - apt-repo
+    - automation
+    - blindfold-contract
+    - bot-advanced
+    - bot-standard
+    - canada
+    - cdn
+    - cdn-simulator
+    - certificate-management
+    - client-side-defense
+    - console
+    - container-build
+    - custom-responses
+    - ddos
+    - demo-resource-template
+    - demo-resources
+    - devcontainer
+    - dns
+    - docs-builder
+    - docs-container-build
+    - docs-control
+    - docs-icons
+    - docs-socketless
+    - docs-theme
+    - f5-sales-demo.github.io
+    - fixture
+    - gitops
+    - gitops-terraform
+    - html-to-markdown
+    - i18n-core
+    - macos-15-intel
+    - managed-container-build
+    - managed-socketless
+    - marketplace
+    - marketplace-claude-code
+    - multi-cloud-networking
+    - nginx
+    - observability
+    - origin-server
+    - prompt-charity
+    - starlight-llms-txt
+    - starlight-mega-menu
+    - statistics
+    - terraform-provider-xcsh
+    - terraform-provider-xcsh-32vcpu-candidate
+    - terraform-provider-xcsh-compute
+    - traffic-generator
+    - ubuntu-24.04-arm
+    - vscode-xcsh
+    - was
+    - webapp-api-protection
+    # Supported hosted Apple image missing from actionlint's built-in catalog.
+    - xcode-27
+    - xcsh
+    - xcsh-action
+    - xcsh-chrome-extension
+    - xcsh-compute
+    - xcsh-compute-16-vcpu-candidate
+    - xcsh-compute-f32-candidate
+    - xcsh-container-build
+    - xcsh-socketless
+
+config-variables: null
+
+paths:
+  .github/workflows/**/*.{yml,yaml}:
+    ignore:
+      # Embedded workflow shell is also linted by actionlint, which does not
+      # load the repository ShellCheck configuration. Keep style/info findings
+      # in the dedicated shell policy while retaining all error-level checks.
+      - "shellcheck reported issue in this script: SC2002:.+"
+      - "shellcheck reported issue in this script: SC2015:.+"
+      - "shellcheck reported issue in this script: SC2016:.+"
