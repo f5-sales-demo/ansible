@@ -1,13 +1,19 @@
-# Ansible for F5 Distributed Cloud
+# Ansible
 
-Use Ansible to manage an HTTP load balancer and an origin pool in an existing
-F5 Distributed Cloud sandbox namespace.
+Manage an HTTP load balancer and origin pool in an existing F5 Distributed Cloud sandbox.
 
-- Follow the [English quickstart](docs/en/quickstart.mdx).
-- Browse the [runnable example](examples/xc-http/) and
-  [generator input template](examples/xc-http.inputs.json).
-- See the [lifecycle guide](docs/en/lifecycle.mdx) for preview, updates,
-  verification, and teardown.
+- [English quickstart](https://f5-sales-demo.github.io/ansible/en/quickstart/)
+- [HTTP lifecycle guide](https://f5-sales-demo.github.io/ansible/en/lifecycle/)
+- [Runnable playbooks](https://github.com/f5-sales-demo/ansible/tree/main/examples/xc-http)
+- [Generator input](https://github.com/f5-sales-demo/ansible/blob/main/examples/xc-http.inputs.json)
+- [Machine-readable documentation](https://f5-sales-demo.github.io/ansible/llms-full.txt)
 
-The example runs directly with `ansible-playbook`. The xcsh marketplace
-plugin can also run the same generated project on an Ubuntu controller.
+The example runs directly with `ansible-playbook`. The xcsh Ansible plugin can also run the same project on Ubuntu.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution process.
+
+## License
+
+See [LICENSE](LICENSE).
