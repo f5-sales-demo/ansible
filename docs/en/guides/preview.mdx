@@ -1,0 +1,27 @@
+---
+title: Preview changes
+description: Compare the project's managed fields with current API state before applying.
+sidebar:
+  order: 3
+---
+
+Use the [authorized project](/ansible/en/guides/authorize/) on Ubuntu. Validate the syntax
+and run check mode from the generated project directory.
+
+```sh
+ansible-playbook -i inventory.yml apply.yml --syntax-check
+ansible-playbook -i inventory.yml apply.yml --check
+```
+
+The HTTP role opts its read tasks into check mode with `check_mode: false`
+and [guards the write tasks](/ansible/en/lifecycle/#how-updates-work) with
+`not ansible_check_mode`. A fresh run plans two creates. For an existing
+resource the comparison reports the planned replace and the managed field
+names that differ. Unchanged resources report no change.
+
+:::caution
+Use trusted sources. Check mode runs the Ansible project, and its write
+behavior depends on the tasks and plugins it loads.
+:::
+
+Continue to [create resources](/ansible/en/guides/create/) or [replace resources](/ansible/en/guides/replace/).

@@ -1,0 +1,99 @@
+---
+title: API families
+description: Find representative F5 Distributed Cloud methods, paths, scope, and lifecycle contracts.
+sidebar:
+  order: 1
+---
+
+Use this map to choose an operation and look up its schema in the
+[pinned OpenAPI release](https://github.com/f5-sales-demo/api-specs-enriched/releases/tag/v12.5.6).
+The [concurrency manifest](https://github.com/f5-sales-demo/api-specs-enriched/releases/download/v12.5.6/concurrency_contracts.json)
+identifies the GET and replace schemas that carry `resource_version`.
+Check the API-specific writable response and request shape before applying
+the [replacement workflow](/ansible/en/guides/replace/).
+
+In the paths below, braces identify parameters. The OpenAPI create and
+replace paths often use `{metadata.namespace}` and `{metadata.name}` where
+read paths use `{namespace}` and `{name}`. Bind those parameters to the
+same intended scope and name. Paths start at the tenant HTTPS origin.
+
+The [HTTP lifecycle](/ansible/en/lifecycle/) is the runnable tutorial. The other
+families are reference workflows. Check access, prerequisites, and
+operation-specific schemas before adapting the role.
+
+## Scope and credentials
+
+| Resource or action | Method and path | Scope and lifecycle |
+| --- | --- | --- |
+| Namespace | `GET` and `POST /api/web/namespaces`. `GET /api/web/namespaces/{name}`. `PUT /api/web/namespaces/{metadata.name}`. | Tenant namespace inventory. Use an identity authorized to manage namespaces for mutations. Namespace replacement uses `resource_version`. The tutorial starts with an existing namespace. |
+| API credentials | `GET` and `POST /api/web/namespaces/{namespace}/api_credentials`. `GET /api/web/namespaces/{namespace}/api_credentials/{name}`. | The list queries the user's credentials in the tenant's `system` namespace. Creating a credential requires an authorized identity and private handling of returned material. |
+| Renew or revoke a credential | `POST /api/web/namespaces/{namespace}/renew/api_credentials`. `POST /api/web/namespaces/{namespace}/revoke/api_credentials`. | These are credential commands. The renew operation supports API tokens. Verify credential expiry or revocation using the relevant credential workflow. The configuration concurrency manifest has no entry for these commands. |
+
+See [authorize requests](/ansible/en/guides/authorize/) for using an existing API token.
+
+## Application delivery
+
+| Resource | Collection path | Item path |
+| --- | --- | --- |
+| Origin pool | `/api/config/namespaces/{namespace}/origin_pools` | `/api/config/namespaces/{namespace}/origin_pools/{name}` |
+| HTTP load balancer | `/api/config/namespaces/{namespace}/http_loadbalancers` | `/api/config/namespaces/{namespace}/http_loadbalancers/{name}` |
+
+For both resources, use GET and POST on the collection for list and create.
+Use GET, PUT, and DELETE on the item for read, replace, and remove.
+Replacement uses `resource_version` for each object. Set up the controlled
+origin and create the pool before referencing it in the load balancer. Use
+a hostname allowed in the scope, verify the public response, and remove the
+load balancer before deleting the pool.
+
+## DNS
+
+| Resource | Method and path | Scope and lifecycle |
+| --- | --- | --- |
+| DNS zone | `GET` and `POST /api/config/dns/namespaces/{namespace}/dns_zones`. `GET`, `PUT`, and `DELETE /api/config/dns/namespaces/{namespace}/dns_zones/{name}`. | Use the zone's namespace and an identity allowed to manage it. Zone replacement uses `resource_version`. Verify delegation and authoritative answers before changing consumers. |
+| Record set | `POST /api/config/dns/namespaces/system/dns_zones/{dns_zone_name}/rrsets/{group_name}`. `GET`, `PUT`, and `DELETE` at that path plus `/{record_name}/{type}`. | The route uses `system`. Start with an existing zone and select the record group, name, and type. Use the record set's own `resource_version` for replace. Review TTLs when planning cutover or cleanup. |
+
+## Certificates
+
+Use `GET` and `POST` at `/api/config/namespaces/{namespace}/certificates`
+to list and create. Append `/{name}` for item GET, PUT, and DELETE.
+Select the namespace available to the consumer. Follow the schema for the
+certificate type and handle key material privately. Replacement uses
+`resource_version`. Verify issuance and the consumer's served certificate.
+Detach consumers or move them to a replacement before removal. Revocation
+and issuance retry are distinct POST actions at the item path plus
+`/revoke` and `/retry`, respectively.
+
+## Application protection
+
+Use `GET` and `POST` at `/api/config/namespaces/{namespace}/app_firewalls`
+to list and create. Append `/{name}` for item GET, PUT, and DELETE.
+Use a namespace available to the HTTP load balancer. Firewall replacement
+uses `resource_version`. Review the intended enforcement mode before
+attaching the firewall. Verify the reference and expected application
+behavior in an authorized sandbox. Remove the reference before deleting
+the firewall.
+
+## Networking and sites
+
+| Resource | Collection path | Item path |
+| --- | --- | --- |
+| Virtual network | `/api/config/namespaces/{namespace}/virtual_networks` | `/api/config/namespaces/{namespace}/virtual_networks/{name}` |
+| Secure Mesh Site v2 | `/api/config/namespaces/{namespace}/securemesh_site_v2s` | `/api/config/namespaces/{namespace}/securemesh_site_v2s/{name}` |
+
+Both support collection GET and POST plus item GET, PUT, and DELETE.
+Both use `resource_version` for replacement. Use the authorized
+infrastructure namespace and verify any site, network, and cloud account
+prerequisites for the selected configuration. A site configuration
+readback establishes the desired configuration. Verify node registration,
+operational health, and connectivity separately. Drain or detach dependent
+workloads and verify decommissioning before removing shared network objects.
+
+## Observability
+
+Use `POST /api/data/namespaces/{namespace}/app_security/metrics` to query
+security event metrics. Choose a permitted application namespace and a
+time range with available data. Supply the documented query dimensions and
+verify the response covers the intended scope and interval. This POST reads
+data and has no configuration replacement or `resource_version` entry in
+the concurrency manifest. Keep the query separate from tasks that change
+application protection policy.

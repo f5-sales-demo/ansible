@@ -1,0 +1,26 @@
+---
+title: Remove resources
+description: Tear down the HTTP example and verify that its resources are absent.
+sidebar:
+  order: 7
+---
+
+Use the original generated project, run ID, and tenant scope on Ubuntu,
+including after a partial apply. Preview the deletes and confirm they
+refer to resources owned by the run.
+
+```sh
+ansible-playbook -i inventory.yml teardown.yml --check
+ansible-playbook -i inventory.yml teardown.yml
+ansible-playbook -i inventory.yml inspect.yml
+```
+
+Teardown removes the load balancer first, then the origin pool. The
+inspection should report both resources absent. An exact read of
+each resource should return `404`. Check the authoritative name
+server for the pilot hostname and confirm the record has been removed.
+See the [lifecycle teardown](/ansible/en/lifecycle/#remove-the-resources).
+
+If teardown cannot confirm ownership or absence,
+[diagnose the request](/ansible/en/troubleshooting/diagnose-requests/) before
+running it again.

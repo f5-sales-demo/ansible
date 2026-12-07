@@ -1,0 +1,26 @@
+---
+title: Recover an ambiguous write
+description: Read the exact object before retrying a request with an uncertain outcome.
+sidebar:
+  order: 2
+---
+
+A connection failure or server error can occur after the API accepts a
+write. Use the original generated project and scope. Inspect the object,
+then preview again before deciding whether more changes are needed.
+
+```sh
+ansible-playbook -i inventory.yml inspect.yml
+ansible-playbook -i inventory.yml apply.yml --check
+```
+
+The HTTP role reads back after an ambiguous create or replace and confirms
+the exact identity, ownership, and desired managed fields. For a delete it
+checks that the exact object is absent. An unconfirmed operation fails
+with a redacted diagnostic.
+
+If readback confirms the intended state, continue with
+[verification](/ansible/en/guides/verify/) after apply, or check for absence after
+[teardown](/ansible/en/guides/remove/). If it does not, confirm ownership and
+review the new preview before issuing a write. A stale version requires
+a fresh read and comparison.

@@ -1,0 +1,20 @@
+---
+title: Resource lifecycle
+description: Move from discovery to verified state using the API contract for each operation.
+sidebar:
+  order: 2
+---
+
+| Phase | Operator action | Evidence |
+| --- | --- | --- |
+| Discover | [List and read resources](/ansible/en/guides/read/) in the selected scope. | The namespace is visible and an exact read establishes identity or absence. |
+| Compare | [Preview changes](/ansible/en/guides/preview/) against the fields the playbook manages. | The preview reports the planned action and changed managed fields. |
+| Create | [Create resources](/ansible/en/guides/create/) in dependency order. | Each object exists with the intended identity and managed fields. |
+| Replace | [Replace resources](/ansible/en/guides/replace/) using a fresh writable form and version where required. | Readback confirms the intended values and preserves unmanaged fields. |
+| Verify | [Verify the endpoint](/ansible/en/guides/verify/) and repeat the apply. | Configuration and traffic each pass. Repeat apply reports `changed=0`. |
+| Recover | [Recover an ambiguous write](/ansible/en/troubleshooting/recover-write/) by reading independently. | Observed state identifies whether the request achieved the intended result. |
+| Remove | [Remove resources](/ansible/en/guides/remove/) in reverse dependency order. | Exact reads show absence and the tutorial DNS record is gone. |
+
+Use the [API family map](/ansible/en/reference/api-families/) to identify the specific
+contract. Command endpoints, query endpoints, and versioned configuration
+objects have different lifecycle requirements.

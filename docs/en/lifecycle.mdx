@@ -2,10 +2,10 @@
 title: Run the HTTP lifecycle
 description: Apply, verify, update, and remove the HTTP load balancer and origin pool.
 sidebar:
-  order: 3
+  hidden: true
 ---
 
-From the project created in the [quickstart](../quickstart/), apply the
+From the project created in the [quickstart](/ansible/en/quickstart/), apply the
 previewed changes and verify the public endpoint.
 
 ```sh
@@ -46,8 +46,8 @@ server for the pilot hostname and confirm that the record has been removed.
 ## How updates work
 
 The shared `ansible.builtin.uri` role checks the resource's namespace, name,
-and run label before it writes or deletes. The role compares the managed
-fields in the server's writable `replace_form`, preserves unrelated writable
+and run label before it writes or deletes. GET requests can run in check
+mode, and the role skips its write tasks. The role compares the managed fields in the server's writable `replace_form`, preserves unrelated writable
 fields, and sends the server's `resource_version` on PUT. The managed domain,
 route-pool, and origin-server lists are authoritative. A stale version ends
 the run. If the write response is ambiguous, the role reads the resource
@@ -56,3 +56,7 @@ again and checks the desired state before reporting success.
 The paths and replacement rules follow the F5 Distributed Cloud
 [OpenAPI release](https://github.com/f5-sales-demo/api-specs-enriched/releases/tag/v12.5.6)
 and its [concurrency manifest](https://github.com/f5-sales-demo/api-specs-enriched/releases/download/v12.5.6/concurrency_contracts.json).
+
+See the [API family map](/ansible/en/reference/api-families/) for other resource contracts,
+or [recover an ambiguous write](/ansible/en/troubleshooting/recover-write/) if you need to
+resolve an uncertain outcome.

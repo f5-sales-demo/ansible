@@ -1,0 +1,15 @@
+{
+  "promote": ["index", "quickstart", "concepts/common-controls", "lifecycle", "reference/api-families"],
+  "exclude": [
+    "en/{get-started,guides,tutorials,best-practices,troubleshooting}{,/**}",
+    "en/concepts",
+    "en/concepts/resource-lifecycle",
+    "en/reference",
+    "en/reference/xcsh"
+  ],
+  "minify": {
+    "whitespace": false,
+    "caution": false,
+    "danger": false
+  }
+}
