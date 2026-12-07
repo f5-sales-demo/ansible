@@ -1,0 +1,27 @@
+---
+title: Diagnose request failures
+description: Use a read result and a redacted status to identify the next action.
+sidebar:
+  order: 1
+---
+
+From the [generated project](/ansible/en/quickstart/) on Ubuntu, confirm the tenant
+and selected namespace with a read-only inspection.
+
+```sh
+ansible-playbook -i inventory.yml inspect.yml
+```
+
+| Result | Action |
+| --- | --- |
+| TLS or connection failure | Check the HTTPS origin, network, and trust chain on the controller. |
+| `401` or `403` | Check the token environment and its permissions for the tenant, namespace, and method. |
+| Unexpected `404` | Confirm the endpoint prefix, namespace, and resource name before interpreting absence. |
+| `409` on replace | Read the latest writable state and version. Review a fresh preview before applying. |
+| `429` | Observe the API's retry guidance. Back off before issuing another read. |
+| Missing or invalid `replace_form` | Confirm the requested response format and operation contract. Obtain a usable writable form before replacing. |
+| Ownership mismatch | Resolve which run or operator owns the exact resource before proceeding. |
+
+Record the operation, scope, and redacted status using the
+[common API controls](/ansible/en/concepts/common-controls/). If the failure
+occurred after sending a write, [reconcile it by reading](/ansible/en/troubleshooting/recover-write/).

@@ -1,0 +1,55 @@
+---
+title: Common API controls
+description: Apply the same connection, scope, and ownership controls to API playbooks.
+sidebar:
+  order: 1
+---
+
+## Controller and scope
+
+Run the HTTP project on Ubuntu with the Python version and dependencies in the
+[quickstart](/ansible/en/quickstart/#prepare-the-controller). Run API tasks on the
+controller. Review inventories, plugins, configuration, and playbooks before
+running them. Ansible can execute code during inventory loading, syntax checks,
+and check mode.
+
+Select the tenant HTTPS origin and the namespace before the first read. Check
+that the credential authorizes the required methods there. Discover
+namespaces through the [scope and credentials endpoints](/ansible/en/reference/api-families/#scope-and-credentials).
+Some APIs require `system` or use an operation-specific namespace. Verify
+scope in the endpoint schema before building the URL or request body.
+
+## Credentials and transport
+
+Load `XCSH_API_TOKEN` with your credential loader on the controller. The HTTP
+role reads it from the environment and sends it in the `Authorization` header
+with the `APIToken` scheme. Keep credentials out of project inputs, inventories,
+command arguments, committed files, and request logs.
+
+Use HTTPS with certificate verification. The HTTP role uses
+`validate_certs: true`, `follow_redirects: none`, and
+`unredirected_headers: [Authorization]` for authenticated requests. Fix the
+configured origin or controller trust store if TLS validation fails. Keep
+the public endpoint probe unauthenticated and separate from the tenant API.
+
+## Ownership and responses
+
+Use unique names and record the tenant, namespace, name, and ownership marker
+for each resource in the run. The HTTP role checks the resource's exact
+identity and the `ansible-pilot` label before a replace or delete. Stop on a
+mismatch and investigate ownership.
+
+Accept only the status codes the operation documents and validate the
+response shape. Treat a scoped `404` on an exact-name read as absence, and
+distinguish it from an authorization or transport failure. A returned object
+can contain computed fields and defaults. Use the writable form and the
+operation's concurrency token for [replacement](/ansible/en/guides/replace/).
+
+Use `no_log: true` on tasks that handle secrets, raw responses, or request
+bodies. Report only the request method, scoped resource identity, status,
+planned action, and managed field names needed for diagnosis. Keep raw
+captures in an approved private location. If a write outcome is uncertain,
+[read it back](/ansible/en/troubleshooting/recover-write/) before retrying.
+
+See [Ansible's URI module](https://docs.ansible.com/projects/ansible/latest/collections/ansible/builtin/uri_module.html)
+and [check mode behavior](https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_checkmode.html).

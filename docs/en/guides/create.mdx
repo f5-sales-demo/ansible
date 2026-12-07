@@ -1,0 +1,21 @@
+---
+title: Create resources
+description: Apply the previewed HTTP configuration in dependency order.
+sidebar:
+  order: 4
+---
+
+Use a [preview](/ansible/en/guides/preview/) showing the intended creates in your authorized
+sandbox. Confirm that you control the demo origin and that the public
+hostname is available in the selected zone.
+
+```sh
+ansible-playbook -i inventory.yml apply.yml
+```
+
+The playbook creates the origin pool before the load balancer that
+references it. A fresh apply should report `changed=2`. If a failure
+interrupts the run, use [inspection](/ansible/en/guides/read/) to see what exists before
+retrying or [removing the resources](/ansible/en/guides/remove/).
+
+Continue with [verify the endpoint](/ansible/en/guides/verify/).

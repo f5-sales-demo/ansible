@@ -1,0 +1,54 @@
+---
+title: Design an API collection
+description: Choose reusable roles or resource modules and test their public interfaces.
+sidebar:
+  order: 1
+---
+
+Start with a documented API contract and an authorized sandbox or mock.
+Use roles around `ansible.builtin.uri` while the workflow is short and the
+API-specific comparison and replacement logic fit clearly in role tasks.
+The [HTTP lifecycle](/ansible/en/lifecycle/#how-updates-work) shows this pattern
+for an origin pool and load balancer.
+
+Introduce resource modules when several playbooks need a stable typed
+interface, or when normalization, concurrency, and redacted error
+handling are hard to maintain in tasks. Put shared transport,
+authentication, status handling, and version logic in `plugins/module_utils/`.
+Keep API-specific request fields and comparison rules with the
+resource module.
+
+- Use fully qualified collection names such as
+  `example.xc.origin_pool_info` and `example.xc.origin_pool` in playbooks.
+- Use an information module for list and read operations and a resource
+  module for declarative `state: present` or `state: absent`. Expose
+  imperative API commands through interfaces named for those actions.
+- Compare the normalized fields the module owns. Report no change when
+  current and desired values match. Preserve writable fields owned by
+  other actors when the API requires a complete replacement.
+- Set `supports_check_mode=True` when the module can predict changes
+  without writing. Permit reads during check mode and return the planned
+  `changed` value. Report only redacted results and diffs.
+- Declare collection identity, version, license, links, and dependencies in
+  `galaxy.yml`. Set supported Ansible Core versions in `meta/runtime.yml`.
+  Document module options and results alongside implementation.
+
+From the root of a collection in an Ansible development environment, run
+the applicable checks and build the installable artifact:
+
+```sh
+ansible-test sanity
+ansible-test units
+ansible-test integration
+ansible-galaxy collection build
+```
+
+Use mocked responses for stable unit coverage and explicit sandbox inputs
+for live integration. Include preview with zero writes, a no-change repeat
+apply, foreign ownership, stale versions, ambiguous responses, and
+dependency-ordered teardown. Then install the built collection in a clean
+environment and run the documented playbook through its fully qualified
+module names.
+
+See [collection structure](https://docs.ansible.com/projects/ansible/latest/dev_guide/developing_collections_structure.html)
+and [module best practices](https://docs.ansible.com/projects/ansible/latest/dev_guide/developing_modules_best_practices.html).

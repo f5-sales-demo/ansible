@@ -1,0 +1,44 @@
+---
+title: xcsh commands and tools
+description: Look up Ansible commands and their matching agent tools in xcsh.
+sidebar:
+  order: 2
+---
+
+Use xcsh 25.2.3 or later. The installed plugin can open the guide on
+macOS. Run Ansible discovery, module documentation, and playbooks on the
+Ubuntu controller. Activate a Python 3.12 virtual environment before
+starting xcsh.
+
+```sh
+python3.12 -m venv .venv
+. .venv/bin/activate
+python -m pip install ansible-core==2.21.7 ansible-runner==2.4.3
+xcsh plugin install ansible@f5-sales-demo-marketplace
+```
+
+Enter the slash commands inside xcsh. Agent tools accept the same fields
+as JSON objects.
+
+| Command | Agent tool | Purpose |
+| --- | --- | --- |
+| `/ansible guide` | `ansible_guide` | Open the documentation links. |
+| `/ansible status` | `ansible_status` | Report controller discovery and Python, Core, and Runner versions. |
+| `/ansible doc {"module":"ansible.builtin.uri"}` | `ansible_doc` | Look up the options for a module. |
+| `/ansible validate {"playbook":"apply.yml","inventory":"inventory.yml"}` | `ansible_validate` | Check playbook syntax. |
+| `/ansible check {"playbook":"apply.yml","inventory":"inventory.yml"}` | `ansible_check` | Run the playbook in check mode. |
+| `/ansible run {"playbook":"verify.yml","inventory":"inventory.yml"}` | `ansible_run` | Execute the selected playbook. |
+| `/ansible cancel` | `ansible_cancel` | Cancel the active operation, including one started by the agent. |
+
+Provide paths relative to the xcsh session directory. Execution uses the
+playbook directory as its working directory. For `ansible.cfg` in another
+directory, pass its directory as `project`. Set `timeoutSeconds` to an integer
+from 1 to 1800. The default is 1800 seconds.
+
+Results summarize the selected paths and failed task and target names.
+Use the equivalent `ansible-playbook` command in a private terminal for
+detailed output. Cancellation or a timeout can leave previously completed
+changes in place. [Inspect the project](/ansible/en/guides/read/) before proceeding.
+
+See the [marketplace plugin](https://github.com/f5-sales-demo/marketplace/tree/main/plugins/ansible)
+and the [generated project quickstart](/ansible/en/quickstart/).

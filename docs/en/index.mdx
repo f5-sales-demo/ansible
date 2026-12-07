@@ -1,17 +1,35 @@
 ---
-title: Ansible for F5 Distributed Cloud
-description: Create and verify a public HTTP endpoint using Ansible in an existing F5 Distributed Cloud sandbox.
+title: Ansible
+description: Operate F5 Distributed Cloud API resources from an Ubuntu controller.
+template: splash
+prev: false
+next: false
 sidebar:
-  order: 1
+  order: 0
+hero:
+  tagline: Preview, apply, verify, and clean up API changes.
+  image:
+    file: ../_assets/ansible-hero.webp
+    alt: A playbook branches into API requests that converge on verified state.
+  actions:
+    - text: Get started
+      link: /ansible/en/quickstart/
+      icon: right-arrow
+      variant: primary
+    - text: Explore API families
+      link: /ansible/en/reference/api-families/
+      variant: secondary
 ---
 
-Manage one origin pool and a public HTTP load balancer in an existing
-F5 Distributed Cloud sandbox namespace. Generate a project with Python and
-run it directly with `ansible-playbook` on an Ubuntu controller. The xcsh
-Ansible plugin can run the same files.
+Use Ansible on Ubuntu to manage F5 Distributed Cloud API resources. The HTTP
+tutorial uses an existing sandbox namespace to create an origin pool and a public
+load balancer, verify the endpoint, change the configuration, and remove both
+resources.
 
-Start with the [quickstart](./quickstart/), then follow the
-[HTTP lifecycle](./lifecycle/) to update, verify, and remove the endpoint.
-The [GitHub repository](https://github.com/f5-sales-demo/ansible) contains the
-[playbooks](https://github.com/f5-sales-demo/ansible/tree/main/examples/xc-http)
-and the JSON input template.
+- [Get started](/ansible/en/get-started/) with the controller and generated project.
+- [Concepts](/ansible/en/concepts/) explains the request controls and resource lifecycle.
+- [Guides](/ansible/en/guides/) covers everyday operations, from authorization to removal.
+- [Tutorials](/ansible/en/tutorials/) follows the runnable HTTP example through teardown.
+- [Reference](/ansible/en/reference/) maps API families and xcsh commands.
+- [Best practices](/ansible/en/best-practices/) explains how to design an API collection.
+- [Troubleshooting](/ansible/en/troubleshooting/) covers ambiguous writes, conflicts, and access errors.

@@ -2,7 +2,7 @@
 title: Generate and preview a project
 description: Set up the Ubuntu controller, supply sandbox inputs, and preview changes.
 sidebar:
-  order: 2
+  hidden: true
 ---
 
 ## Prepare the controller
@@ -13,9 +13,11 @@ and available to the namespace. Supply an externally reachable HTTP demo
 origin that you control and the exact HTTP 200 response body for its health
 path.
 
+:::caution
 Use trusted playbooks and inventories. Ansible can run local code during
 inventory loading, syntax validation, and check mode. This example's preview
-only reads the F5 Distributed Cloud API.
+only reads the F5 Distributed Cloud API. See [common API controls](/ansible/en/concepts/common-controls/).
+:::
 
 ```sh
 git clone https://github.com/f5-sales-demo/ansible.git
@@ -52,4 +54,5 @@ same commands from the controller with your selected JSON input. If you use
 xcsh on that controller, pass `{"playbook":"apply.yml","inventory":"inventory.yml"}`
 to `/ansible validate` or `/ansible check` from the project directory.
 
-Continue with the [HTTP lifecycle](../lifecycle/).
+Continue with the [HTTP lifecycle](/ansible/en/lifecycle/). For command arguments and
+agent tools, see the [xcsh reference](/ansible/en/reference/xcsh/).
