@@ -1,19 +1,23 @@
 # Ansible
 
-Manage an HTTP load balancer and origin pool in an existing F5 Distributed Cloud sandbox.
+Use Ansible on Ubuntu to preview, apply, verify, and clean up F5 Distributed Cloud API changes.
 
-- [English quickstart](https://f5-sales-demo.github.io/ansible/en/quickstart/)
-- [HTTP lifecycle guide](https://f5-sales-demo.github.io/ansible/en/lifecycle/)
-- [Runnable playbooks](https://github.com/f5-sales-demo/ansible/tree/main/examples/xc-http)
-- [Generator input](https://github.com/f5-sales-demo/ansible/blob/main/examples/xc-http.inputs.json)
-- [Machine-readable documentation](https://f5-sales-demo.github.io/ansible/llms-full.txt)
+- [Generate and preview the HTTP project](https://f5-sales-demo.github.io/ansible/en/quickstart/).
+- [Run the HTTP lifecycle](https://f5-sales-demo.github.io/ansible/en/lifecycle/) to manage an origin pool and public load balancer in a sandbox.
+- [Explore API families](https://f5-sales-demo.github.io/ansible/en/reference/api-families/) for methods, scope, and lifecycle constraints.
+- [Use the xcsh Ansible plugin](https://f5-sales-demo.github.io/ansible/en/reference/xcsh/) to work with the same playbooks on Ubuntu.
 
-The example runs directly with `ansible-playbook`. The xcsh Ansible plugin can also run the same project on Ubuntu.
+Browse the [runnable playbooks](https://github.com/f5-sales-demo/ansible/tree/main/examples/xc-http)
+and [generator input](https://github.com/f5-sales-demo/ansible/blob/main/examples/xc-http.inputs.json).
 
-## Contributing
+Start with the [machine-readable index](https://f5-sales-demo.github.io/ansible/llms.txt),
+the [short documentation bundle](https://f5-sales-demo.github.io/ansible/llms-small.txt),
+or the [full documentation bundle](https://f5-sales-demo.github.io/ansible/llms-full.txt).
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution process.
+## Contribute
+
+Follow the [contribution process](CONTRIBUTING.md).
 
 ## License
 
-See [LICENSE](LICENSE).
+See the [MIT license](LICENSE).
