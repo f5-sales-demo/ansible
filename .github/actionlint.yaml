@@ -45,6 +45,7 @@ self-hosted-runner:
     - multi-cloud-networking
     - nginx
     - observability
+    - order-of-operations
     - origin-server
     - prompt-charity
     - starlight-llms-txt
