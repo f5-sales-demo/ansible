@@ -1,7 +1,15 @@
 {
-  "promote": ["index", "quickstart", "concepts/common-controls", "lifecycle", "reference/api-families"],
+  "promote": [
+    "index",
+    "quickstart",
+    "concepts/common-controls",
+    "lifecycle",
+    "tutorials/live-http-example",
+    "reference/api-families"
+  ],
   "exclude": [
-    "en/{get-started,guides,tutorials,best-practices,troubleshooting}{,/**}",
+    "en/{get-started,guides,best-practices,troubleshooting}{,/**}",
+    "en/tutorials",
     "en/concepts",
     "en/concepts/resource-lifecycle",
     "en/reference",
