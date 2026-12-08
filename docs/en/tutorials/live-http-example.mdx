@@ -1,0 +1,48 @@
+---
+title: View the live HTTP example
+description: Open the public endpoint and inspect its verified F5 Distributed Cloud configuration.
+sidebar:
+  order: 1
+---
+
+Open the public endpoint to see the demo response through the deployed HTTP
+load balancer. [Live HTTP example](http://ansible.f5-sales-demo.com/)
+
+## Running configuration
+
+The deployment uses the published Ansible playbooks in the `ansible`
+namespace of the `f5-sales-demo` tenant.
+
+| Setting | Live value |
+| --- | --- |
+| Run ID | `live` |
+| Public hostname | `ansible.f5-sales-demo.com` |
+| Load balancer | `ansible-live-http` with an HTTP listener on port `80` and a public default VIP |
+| Origin pool | `ansible-live-pool` with one controlled HTTP demo origin on port `80` |
+| Default route | The origin pool has weight `1` and priority `1` |
+| DNS | F5 Distributed Cloud manages the public record in `f5-sales-demo.com` |
+| Verification path | `/` returns HTTP `200` with the expected origin response |
+
+The playbooks use the `ansible-pilot: live` label to identify both resources.
+The deployed project was generated from revision `20114fce`. [Source playbooks](https://github.com/f5-sales-demo/ansible/tree/20114fce4bea57b6e7eb4db0185336f73e6fdc5f/examples/xc-http)
+
+## Verify the public response
+
+Request the root path from a system with public network access.
+
+```sh
+curl --fail --silent --show-error --max-time 15 http://ansible.f5-sales-demo.com/
+```
+
+The endpoint serves the demo origin's HTML. On December 8, 2026, the
+verification playbook and an independent HTTP request matched the expected
+response. Independent API reads confirmed the namespace and both resources,
+and both delegated authoritative nameservers returned the public record.
+A repeat apply reported `changed=0`.
+
+## Run the tutorial in your sandbox
+
+Use a separate sandbox hostname and run ID for the create, update, and teardown
+exercises. Start with the [quickstart](/ansible/en/quickstart/) and follow the
+[HTTP lifecycle](/ansible/en/lifecycle/). The public example stays available
+as a reference while you run those steps.
