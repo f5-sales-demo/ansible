@@ -30,11 +30,10 @@ run ID for the sandbox exercises. [Source profile](https://github.com/f5-sales-d
 
 ## Prerequisites
 
-Set up the [Ubuntu controller](/ansible/en/get-started/) and
-[authorize requests](/ansible/en/guides/authorize/). Choose a hostname in
-an XC-managed public zone that the namespace can use for DNS and automatic
-certificate issuance. The controlled HTTP origin should serve a known
-response at the chosen verification path.
+Set up the controller and load the API token. Choose a hostname in an
+XC-managed public zone available to the namespace for DNS and certificate
+issuance. Use a controlled HTTP origin with a known verification response.
+[Controller setup](/ansible/en/quickstart/#prepare-the-controller)
 
 ## Preview and apply
 
@@ -110,6 +109,6 @@ ansible-playbook -i inventory.yml teardown.yml
 ```
 
 Teardown removes the load balancer before the origin pool. Use
-[exact API reads](/ansible/en/guides/read/) to verify HTTP 404 for both
+[exact API reads](/ansible/en/lifecycle/#remove-the-resources) to verify HTTP 404 for both
 objects, and query the authoritative nameservers again to check that the
 sandbox record is gone.

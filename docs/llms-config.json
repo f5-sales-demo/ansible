@@ -1,5 +1,5 @@
 {
-  "promote": ["index", "quickstart", "lifecycle", "tutorials", "tutorials/live-http-example"],
+  "promote": ["index", "quickstart", "lifecycle", "tutorials/live-http-example"],
   "exclude": ["en/best-practices{,/**}"],
   "minify": {
     "whitespace": false,

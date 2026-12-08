@@ -2,7 +2,7 @@
 title: Generate and preview a project
 description: Set up the Ubuntu controller, supply sandbox inputs, and preview changes.
 sidebar:
-  hidden: true
+  order: 1
 ---
 
 See the [live HTTP example](/ansible/en/tutorials/live-http-example/) for the
@@ -39,7 +39,8 @@ and `expectedBody` to match your demo origin.
 
 Load `XCSH_API_TOKEN` into the controller environment through your approved
 credential loader. Keep the token out of the input, inventory, playbooks,
-and command arguments.
+and command arguments. Run `test -n "${XCSH_API_TOKEN:-}"` to check that it is
+set without printing it.
 
 ## Generate and preview
 
@@ -52,11 +53,11 @@ ansible-playbook -i inventory.yml inspect.yml
 ansible-playbook -i inventory.yml apply.yml --check
 ```
 
-The generator requires an existing parent directory and creates a fresh
-project. A new run ID previews two creates. A coding assistant can run the
-same commands from the controller with your selected JSON input. If you use
-xcsh on that controller, pass `{"playbook":"apply.yml","inventory":"inventory.yml"}`
-to `/ansible validate` or `/ansible check` from the project directory.
+The generator creates a fresh project under the existing parent directory.
+Inspection confirms namespace visibility and reads the exact load balancer
+and origin pool names. It reports `changed=0`. A new run ID should show
+both objects absent and two planned creates. For existing objects, check
+the planned operations before applying.
 
 Continue with the [HTTP lifecycle](/ansible/en/lifecycle/). For command arguments and
 agent tools, see the [xcsh reference](/ansible/en/reference/xcsh/).
