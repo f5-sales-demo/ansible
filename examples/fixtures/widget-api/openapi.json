@@ -5,7 +5,7 @@
     "version": "1.0.0"
   },
   "paths": {
-    "/healthz": {
+    "/httpbin/base64/eyJoZWFsdGgiOnRydWV9": {
       "get": {
         "operationId": "getHealth",
         "responses": {
@@ -15,7 +15,7 @@
         }
       }
     },
-    "/widgets": {
+    "/httpbin/post": {
       "post": {
         "operationId": "createSyntheticWidget",
         "requestBody": {

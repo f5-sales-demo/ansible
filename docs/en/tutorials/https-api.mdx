@@ -20,14 +20,13 @@ Prepare the [HTTPS sandbox](/ansible/en/tutorials/managed-https/). The XC
 token needs access to Swagger files, API definitions, origin pools, and HTTP
 load balancers in the sandbox namespace.
 
-Start `examples/fixtures/widget-api/server.py` as a separate service on a
-controlled demo origin. Run it under a dedicated unprivileged account or
-container on an unused port. First verify the host's administrative route,
-listener binding, and XC reachability. The fixture serves synthetic JSON
-and accepts both widget request bodies so you can measure enforcement at XC.
+Use the existing controlled demo origin that serves HTTPBin under
+`/httpbin`. HTTPBin echoes both synthetic request bodies. For an
+isolated sandbox, the repository also provides a small standalone fixture in
+`examples/fixtures/widget-api/server.py` with the same tutorial paths.
 
-Use `/healthz` and `{"healthy":true}` as the verification path and response
-body when filling in a copy of `examples/xc-http.inputs.json`.
+Use `/httpbin/base64/eyJoZWFsdGgiOnRydWV9` and `{"health":true}` as
+the verification path and response body when filling in the input copy.
 
 ## Preview and apply
 
@@ -53,13 +52,13 @@ requests.
 
 ```sh
 curl --silent --show-error --include --header 'Content-Type: application/json' \
-  --data '{"quantity":2}' "https://${SANDBOX_HOST}/widgets"
+  --data '{"quantity":2}' "https://${SANDBOX_HOST}/httpbin/post"
 curl --silent --show-error --include --header 'Content-Type: application/json' \
-  --data '{"quantity":"two"}' "https://${SANDBOX_HOST}/widgets"
+  --data '{"quantity":"two"}' "https://${SANDBOX_HOST}/httpbin/post"
 ```
 
-Expect the integer request to return HTTP 200 with
-`X-Ansible-Fixture: widget-v1`. The schema declares `quantity` as an
+Expect the integer request to return HTTP 200 with its value in
+`json.quantity`. The schema declares `quantity` as an
 integer, so blocking mode should return HTTP 403 for the string request.
 Set `xc_api_validation` in `pilot-vars.json` to `disabled`, apply, and
 run `verify.yml`. Both requests should now reach the fixture and return

@@ -1,7 +1,7 @@
 ---
 - name: Submit valid and invalid fixture inputs over HTTPS
   ansible.builtin.uri:
-    url: "https://{{ xc_hostname }}/widgets"
+    url: "https://{{ xc_hostname }}/httpbin/post"
     method: POST
     body_format: json
     body:
@@ -23,7 +23,7 @@
   delay: 5
   until:
     - xc_api_probe.status | default(-1) == item.status
-    - item.status != 200 or xc_api_probe.x_ansible_fixture | default('') == 'widget-v1'
+    - item.status != 200 or xc_api_probe.json.json.quantity | default(none) == item.quantity
   check_mode: false
   changed_when: false
   no_log: true
@@ -32,8 +32,8 @@
   ansible.builtin.assert:
     that:
       - xc_api_probe.results[0].status == 200
-      - xc_api_probe.results[0].json.accepted
+      - xc_api_probe.results[0].json.json.quantity == 2
       - xc_api_probe.results[1].status == (403 if xc_api_validation == 'block' else 200)
-      - xc_api_validation == 'block' or xc_api_probe.results[1].json.accepted
+      - xc_api_validation == 'block' or xc_api_probe.results[1].json.json.quantity == 'two'
     quiet: true
     success_msg: "Verified the valid widget request and the {{ xc_api_validation }} validation mode."

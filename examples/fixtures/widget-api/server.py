@@ -1,11 +1,15 @@
 """Serve synthetic responses for the XC health and OpenAPI tutorials."""
 
+# This file runs directly as a standalone fixture.
+# ruff: noqa: INP001
+
 import argparse
 import json
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 MAX_BODY_BYTES = 4096
+MAX_LENGTH_DIGITS = len(str(MAX_BODY_BYTES))
 
 
 class FixtureHandler(BaseHTTPRequestHandler):
@@ -20,28 +24,38 @@ class FixtureHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def do_GET(self) -> None:
+    def get_health(self) -> None:
         """Serve the health route and reject other GET requests."""
-        if self.path == "/healthz":
-            self.respond(HTTPStatus.OK, b'{"healthy":true}')
+        if self.path in ("/healthz", "/httpbin/base64/eyJoZWFsdGgiOnRydWV9"):
+            self.respond(HTTPStatus.OK, b'{"health":true}')
+        elif self.path == "/httpbin/status/200":
+            self.respond(HTTPStatus.OK, b"")
         else:
             self.respond(HTTPStatus.NOT_FOUND, b'{"error":"not found"}')
 
-    def do_POST(self) -> None:
+    def post_widget(self) -> None:
         """Accept a widget JSON object so XC can demonstrate field validation."""
-        if self.path != "/widgets":
+        if self.path != "/httpbin/post":
             self.respond(HTTPStatus.NOT_FOUND, b'{"error":"not found"}')
             return
         if self.headers.get_content_type() != "application/json":
-            self.respond(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, b'{"error":"use application/json"}')
+            self.respond(
+                HTTPStatus.UNSUPPORTED_MEDIA_TYPE, b'{"error":"use application/json"}'
+            )
             return
         length = self.headers.get("Content-Length", "")
-        if not length.isascii() or not length.isdecimal() or len(length) > 4:
+        if (
+            not length.isascii()
+            or not length.isdecimal()
+            or len(length) > MAX_LENGTH_DIGITS
+        ):
             self.respond(HTTPStatus.BAD_REQUEST, b'{"error":"invalid content length"}')
             return
         size = int(length)
         if not 1 <= size <= MAX_BODY_BYTES:
-            self.respond(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, b'{"error":"request too large"}')
+            self.respond(
+                HTTPStatus.REQUEST_ENTITY_TOO_LARGE, b'{"error":"request too large"}'
+            )
             return
         try:
             document = json.loads(self.rfile.read(size))
@@ -50,7 +64,7 @@ class FixtureHandler(BaseHTTPRequestHandler):
         if not isinstance(document, dict):
             self.respond(HTTPStatus.BAD_REQUEST, b'{"error":"expected a JSON object"}')
             return
-        self.respond(HTTPStatus.OK, b'{"accepted":true}')
+        self.respond(HTTPStatus.OK, json.dumps({"json": document}).encode())
 
     def setup(self) -> None:
         """Bound reads from clients that leave a request incomplete."""
@@ -59,6 +73,10 @@ class FixtureHandler(BaseHTTPRequestHandler):
 
     def log_message(self, *_args: object) -> None:
         """Keep request data out of fixture logs."""
+
+    # These names are the standard http.server request dispatch interface.
+    do_GET = get_health  # noqa: N815
+    do_POST = post_widget  # noqa: N815
 
 
 def main() -> None:
