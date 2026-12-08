@@ -1,0 +1,78 @@
+---
+title: Check origin health over HTTP
+description: Attach an owned health check to a managed HTTPS origin pool and restore traffic after a failed probe.
+sidebar:
+  order: 3
+---
+
+The HTTPS listener forwards traffic to a dedicated origin pool. XC probes
+the origin's `/httpbin/status/200` path every ten seconds and accepts HTTP 200. The
+health check has a three-second timeout and a threshold of two consecutive
+failures before XC marks the origin unhealthy.
+
+## Running configuration
+
+The planned public endpoint is `ansible-https-health.f5-sales-demo.com`.
+Run the failure exercise on a separate sandbox hostname and run ID.
+
+## Prerequisites
+
+Prepare the controller, API token, and sandbox hostname from the
+[managed HTTPS tutorial](/ansible/en/tutorials/managed-https/).
+Use the controlled demo origin that serves HTTPBin under `/httpbin`.
+Check `/httpbin/status/200` and `/httpbin/status/404` directly on
+the origin before starting. For a different origin, use
+`xc_origin_health_path` to select its healthy path, such as `/healthz`.
+
+## Preview and apply
+
+Fill in a copy of `examples/xc-http.inputs.json` named
+`sandbox-health.json`. Set `healthPath` to the public application path
+and `expectedBody` to the exact response expected there. The generated
+`xc_origin_health_path` selects the path XC probes at the origin.
+The demo response at `/httpbin/base64/eyJoZWFsdGgiOnRydWV9` is
+`{"health":true}`.
+
+```sh
+python scripts/generate.py --example https-health --input sandbox-health.json --output sandbox-health
+cd sandbox-health
+ansible-playbook -i inventory.yml apply.yml --check
+ansible-playbook -i inventory.yml apply.yml
+ansible-playbook -i inventory.yml verify.yml
+ansible-playbook -i inventory.yml apply.yml
+```
+
+Expect three creates in dependency order. The resource named
+`ansible-<runId>-health` goes under `healthchecks`, the pool references
+it in `healthcheck`, and the HTTPS load balancer references the pool.
+The verification playbook checks all three configurations and confirms
+the expected response through the public HTTPS listener. Repeat apply
+should report `changed=0`.
+
+## Observe and restore origin health
+
+Set `xc_origin_health_path` in `pilot-vars.json` to
+`/httpbin/status/404`. Preview and apply. Expect one replacement, on the
+health check.
+Allow time for two probe failures and health state to propagate. Check the
+pool's health in XC and request the public application path. Record the
+status instead of following redirects or requiring success.
+
+```sh
+curl --silent --show-error --max-time 15 --output /dev/null \
+  --write-out '%{http_code}\n' "https://${SANDBOX_HOST}${SANDBOX_PATH}"
+```
+
+Restore `xc_origin_health_path` to `/httpbin/status/200`, apply again, then
+run `verify.yml` and confirm repeat apply reports `changed=0`.
+
+## Remove the sandbox resources
+
+```sh
+ansible-playbook -i inventory.yml teardown.yml --check
+ansible-playbook -i inventory.yml teardown.yml
+```
+
+Teardown removes the load balancer, pool, and health check in that order.
+Confirm HTTP 404 for all three exact names and query the delegated
+nameservers for the sandbox hostname and automatic certificate challenge.

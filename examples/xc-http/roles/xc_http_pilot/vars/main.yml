@@ -4,6 +4,35 @@ xc_dns_name: '^(?=.{1,253}\Z)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-
 xc_ipv4: '^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\Z'
 xc_namespace_url: "{{ xc_api_url }}/api/config/namespaces/{{ xc_namespace }}"
 xc_pool_name: "ansible-{{ xc_run_id }}-pool"
+xc_healthcheck_name: "ansible-{{ xc_run_id }}-health"
+xc_healthcheck_ref:
+  name: "{{ xc_healthcheck_name }}"
+  namespace: "{{ xc_namespace }}"
+xc_healthcheck_resources:
+  - kind: healthchecks
+    name: "{{ xc_healthcheck_name }}"
+    spec:
+      interval: 10
+      timeout: 3
+      healthy_threshold: 2
+      unhealthy_threshold: 2
+      http_health_check:
+        path: "{{ xc_origin_health_path }}"
+        expected_status_codes: ["200"]
+        use_origin_server_name: {}
+    choices:
+      - path: []
+        fields: [http_health_check, tcp_health_check, udp_icmp_health_check]
+      - path: [http_health_check]
+        fields: [host_header, use_origin_server_name]
+xc_pool_spec:
+  origin_servers: >-
+    {{ [{'public_ip': {'ip': xc_origin}}] if xc_origin is match(xc_ipv4)
+       else [{'public_name': {'dns_name': xc_origin}}] }}
+  port: "{{ xc_origin_port }}"
+  no_tls: {}
+  same_as_endpoint_port: {}
+xc_pool_healthcheck: "{{ {'healthcheck': [xc_healthcheck_ref]} if xc_origin_health_path is defined else {} }}"
 xc_listener_type: "{{ xc_listener | default('http') }}"
 xc_public_scheme: "{{ 'http' if xc_listener_type == 'http' else 'https' }}"
 xc_lb_name: "ansible-{{ xc_run_id }}-{{ xc_public_scheme }}"
@@ -26,16 +55,10 @@ xc_owner_label: ansible-pilot
 xc_api_headers:
   Authorization: "APIToken {{ lookup('ansible.builtin.env', 'XCSH_API_TOKEN') }}"
   Accept: application/json
-xc_resources:
+xc_delivery_resources:
   - kind: origin_pools
     name: "{{ xc_pool_name }}"
-    spec:
-      origin_servers: >-
-        {{ [{'public_ip': {'ip': xc_origin}}] if xc_origin is match(xc_ipv4)
-           else [{'public_name': {'dns_name': xc_origin}}] }}
-      port: "{{ xc_origin_port }}"
-      no_tls: {}
-      same_as_endpoint_port: {}
+    spec: "{{ xc_pool_spec | combine(xc_pool_healthcheck) }}"
   - kind: http_loadbalancers
     name: "{{ xc_lb_name }}"
     spec: "{{ xc_lb_spec | combine({xc_listener_type: xc_listener_spec}) }}"
@@ -46,3 +69,4 @@ xc_resources:
         fields: [port, port_ranges]
       - path: [https_auto_cert, tls_config]
         fields: [default_security, medium_security, low_security, custom_security]
+xc_resources: "{{ (xc_healthcheck_resources if xc_origin_health_path is defined else []) + xc_delivery_resources }}"
