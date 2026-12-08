@@ -11,8 +11,22 @@ requests to HTTPS.
 
 ## Running configuration
 
-The planned public endpoint is `ansible-https.f5-sales-demo.com`.
-Use a separate hostname and run ID for the commands below.
+[Open the live example](https://ansible-https.f5-sales-demo.com/).
+The deployment uses the controlled HTTP demo origin on port 80 in the
+`ansible` namespace of `f5-sales-demo`.
+
+| Setting | Verified value |
+| --- | --- |
+| Run ID and ownership label | `live-tls` |
+| Load balancer | `ansible-live-tls-https` |
+| Origin pool | `ansible-live-tls-pool` |
+| Public listener | XC-managed certificate on port 443 with HTTP-to-HTTPS redirection |
+
+The public root returns HTTP 200 with the controlled demo response. On 2026-12-08, independent API reads confirmed the explicit
+references and ownership label. Both authoritative nameservers answered
+for the hostname, the served certificate was trusted for it, and repeat
+apply reported `changed=0`. Use a separate hostname and
+run ID for the sandbox exercises. [Source profile](https://github.com/f5-sales-demo/ansible/tree/2b70e82d687de3b4408d643d3efcc62a9eb77604/examples/profiles)
 
 ## Prerequisites
 
@@ -69,7 +83,8 @@ openssl s_client -connect "${SANDBOX_HOST}:443" -servername "$SANDBOX_HOST" \
 The `inspect.yml` playbook reports the virtual host and auto-certificate
 states from the exact load balancer. For a pending certificate, check the
 delegated DNS answers, then inspect the load balancer's certificate status
-and suggested action in XC. When investigating renewal, compare
+and suggested action in XC. Run the verification playbook after XC
+reports `CertificateValid`. When investigating renewal, compare
 `renew_certificate_state` and the certificate expiry served over TLS.
 Repeat the TLS query to see the new expiry after XC rotates the certificate.
 
