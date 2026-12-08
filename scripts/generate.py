@@ -15,10 +15,14 @@ LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
 RUN_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,39}[a-z0-9]")
 API_ORIGIN = re.compile(r"https://[a-zA-Z0-9.-]+(?::[0-9]{1,5})?/?")
 HEALTH_PATH = re.compile(r"/[a-zA-Z0-9._~/-]*")
+MAX_DNS_NAME = 253
+MAX_PORT = 65535
+MAX_BODY_LENGTH = 4096
 
 
-def is_dns_name(value):
-    if not isinstance(value, str) or len(value) > 253:
+def is_dns_name(value: object) -> bool:
+    """Accept a DNS name built from lowercase labels."""
+    if not isinstance(value, str) or len(value) > MAX_DNS_NAME:
         return False
     labels = value.split(".")
     return (
@@ -28,7 +32,8 @@ def is_dns_name(value):
     )
 
 
-def is_ipv4(value):
+def is_ipv4(value: object) -> bool:
+    """Accept a text IPv4 address."""
     if not isinstance(value, str):
         return False
     try:
@@ -38,47 +43,69 @@ def is_ipv4(value):
     return True
 
 
-def tenant_origin(value):
+def tenant_origin(value: object) -> str:
+    """Normalize a tenant's HTTPS origin."""
     if isinstance(value, str) and API_ORIGIN.fullmatch(value):
         api = urlsplit(value)
-        if is_dns_name(api.hostname) or api.hostname == "127.0.0.1":
+        hostname = api.hostname
+        if hostname and (is_dns_name(hostname) or hostname == "127.0.0.1"):
             port = api.port
             if port != 0:
-                authority = api.hostname if port in (None, 443) else f"{api.hostname}:{port}"
+                authority = hostname if port in (None, 443) else f"{hostname}:{port}"
                 return f"https://{authority}"
-    raise ValueError("apiUrl must be an HTTPS tenant origin.")
+    message = "apiUrl must be an HTTPS tenant origin."
+    raise ValueError(message)
 
 
-def project_variables(inputs):
-    keys = {"apiUrl", "namespace", "runId", "hostname", "origin", "originPort",
-            "healthPath", "expectedBody"}
+def project_variables(inputs: object) -> dict[str, object]:
+    """Validate the inputs and map them to standalone project variables."""
+    keys = {
+        "apiUrl",
+        "namespace",
+        "runId",
+        "hostname",
+        "origin",
+        "originPort",
+        "healthPath",
+        "expectedBody",
+    }
     if not isinstance(inputs, dict) or inputs.keys() != keys:
-        raise ValueError(f"Supply exactly these input fields: {', '.join(sorted(keys))}.")
+        message = f"Supply exactly these input fields: {', '.join(sorted(keys))}."
+        raise ValueError(message)
     api_url = tenant_origin(inputs["apiUrl"])
     namespace, run_id = inputs["namespace"], inputs["runId"]
     if not isinstance(namespace, str) or not LABEL.fullmatch(namespace):
-        raise ValueError("namespace must be a lowercase DNS label.")
+        message = "namespace must be a lowercase DNS label."
+        raise ValueError(message)
     if not isinstance(run_id, str) or not RUN_ID.fullmatch(run_id):
-        raise ValueError("runId must be 2–41 lowercase letters, digits, or hyphens.")
+        message = "runId must be 2 to 41 lowercase letters, digits, or hyphens."
+        raise ValueError(message)
     hostname, origin = inputs["hostname"], inputs["origin"]
     if not is_dns_name(hostname):
-        raise ValueError("hostname must be a lowercase DNS name.")
+        message = "hostname must be a lowercase DNS name."
+        raise ValueError(message)
     if not (is_dns_name(origin) or is_ipv4(origin)) or origin == hostname:
-        raise ValueError("origin must be a distinct lowercase DNS name or IPv4 address.")
+        message = "origin must be a distinct lowercase DNS name or IPv4 address."
+        raise ValueError(message)
     port = inputs["originPort"]
-    if type(port) is not int or not 1 <= port <= 65535:
-        raise ValueError("originPort must be an integer from 1 to 65535.")
+    if not isinstance(port, int) or isinstance(port, bool) or not 1 <= port <= MAX_PORT:
+        message = "originPort must be an integer from 1 to 65535."
+        raise ValueError(message)
     health_path = inputs["healthPath"]
     if not isinstance(health_path, str) or not HEALTH_PATH.fullmatch(health_path):
-        raise ValueError("healthPath must be an absolute HTTP path.")
+        message = "healthPath must be an absolute HTTP path."
+        raise ValueError(message)
     body = inputs["expectedBody"]
     if (
         not isinstance(body, str)
-        or not 1 <= len(body) <= 4096
+        or not 1 <= len(body) <= MAX_BODY_LENGTH
         or any(marker in body for marker in ("{{", "{%", "{#"))
         or any(unicodedata.category(char) == "Cs" for char in body)
     ):
-        raise ValueError("expectedBody must contain 1–4096 characters of plain response text.")
+        message = (
+            "expectedBody must contain 1 to 4096 characters of plain response text."
+        )
+        raise ValueError(message)
     return {
         "xc_api_url": api_url,
         "xc_namespace": namespace,
@@ -119,13 +146,20 @@ def example_names() -> list[str]:
     return ["http", *(profile.stem for profile in sorted(PROFILES.glob("*.json")))]
 
 
-def main():
+def main() -> None:
+    """Parse arguments and generate the selected project."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", required=True, type=Path, help="JSON input file")
-    parser.add_argument("--output", required=True, help="new project directory under an existing parent")
-    parser.add_argument("--example", choices=example_names(), default="http", help="example profile")
+    parser.add_argument(
+        "--output", required=True, help="new project directory under an existing parent"
+    )
+    parser.add_argument(
+        "--example", choices=example_names(), default="http", help="example profile"
+    )
     args = parser.parse_args()
-    if not args.output.strip() or any(unicodedata.category(char) == "Cc" for char in args.output):
+    if not args.output.strip() or any(
+        unicodedata.category(char) == "Cc" for char in args.output
+    ):
         parser.error("--output must identify a new project directory")
     try:
         inputs = json.loads(args.input.read_text(encoding="utf-8"))
