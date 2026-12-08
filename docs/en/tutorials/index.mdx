@@ -1,14 +1,15 @@
 ---
 title: Tutorials
-description: Run the HTTP example end to end in an existing sandbox.
+description: Choose a runnable load balancer example for your sandbox.
 sidebar:
-  order: 4
+  order: 2
 ---
 
-The HTTP tutorial uses the [runnable playbooks](https://github.com/f5-sales-demo/ansible/tree/main/examples/xc-http)
-to manage one origin pool and one public HTTP load balancer. See the
-[deployed configuration](/ansible/en/tutorials/live-http-example/) and open the
-public endpoint before running the tutorial in your own sandbox.
+Start with the [Ubuntu controller and API token](/ansible/en/get-started/).
+Choose an example and use your own sandbox hostname and run ID for its
+lifecycle exercises.
 
-1. [Generate and preview a project](/ansible/en/quickstart/).
-2. [Run the HTTP lifecycle](/ansible/en/lifecycle/) to apply, verify, update, and tear down.
+| Example | What you will do |
+| --- | --- |
+| [HTTP load balancer](/ansible/en/tutorials/live-http-example/) | Open the live example, then follow the [HTTP lifecycle](/ansible/en/lifecycle/) to preview, apply, verify, update, and tear down a sandbox copy. |
+| [Managed HTTPS](/ansible/en/tutorials/managed-https/) | Add a public HTTPS listener, automatic certificate, and HTTP redirect. Check TLS and update HSTS in your sandbox. |

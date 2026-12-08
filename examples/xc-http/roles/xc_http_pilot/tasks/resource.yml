@@ -10,7 +10,8 @@
   ansible.builtin.set_fact:
     xc_operation: >-
       {{ ('delete' if xc_read.status == 200 else 'none') if xc_action == 'teardown'
-         else 'create' if xc_read.status == 404 else 'replace' if xc_changed_fields else 'none' }}
+         else 'create' if xc_read.status == 404
+         else 'replace' if xc_changed_fields or xc_compatible_spec != xc_current_spec else 'none' }}
 
 - name: "Report the planned operation for {{ xc_resource.kind }}/{{ xc_resource.name }}"
   ansible.builtin.debug:
@@ -32,3 +33,11 @@
     - xc_action in ['apply', 'teardown']
     - not ansible_check_mode
     - xc_operation != 'none'
+
+- name: Read certificate status for the HTTPS load balancer
+  ansible.builtin.include_tasks: certificate-status.yml
+  when:
+    - xc_action in ['inspect', 'verify']
+    - xc_read.status == 200
+    - xc_resource.kind == 'http_loadbalancers'
+    - xc_public_scheme == 'https'

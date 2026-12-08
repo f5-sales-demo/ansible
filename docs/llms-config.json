@@ -1,20 +1,6 @@
 {
-  "promote": [
-    "index",
-    "quickstart",
-    "concepts/common-controls",
-    "lifecycle",
-    "tutorials/live-http-example",
-    "reference/api-families"
-  ],
-  "exclude": [
-    "en/{get-started,guides,best-practices,troubleshooting}{,/**}",
-    "en/tutorials",
-    "en/concepts",
-    "en/concepts/resource-lifecycle",
-    "en/reference",
-    "en/reference/xcsh"
-  ],
+  "promote": ["index", "quickstart", "lifecycle", "tutorials", "tutorials/live-http-example"],
+  "exclude": ["en/best-practices{,/**}"],
   "minify": {
     "whitespace": false,
     "caution": false,

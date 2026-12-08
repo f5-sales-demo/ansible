@@ -1,0 +1,29 @@
+---
+- name: Request the HTTP redirect without following it
+  ansible.builtin.uri:
+    url: "http://{{ xc_hostname }}{{ xc_health_path }}"
+    follow_redirects: none
+    status_code: [301, 302, 307, 308]
+    use_netrc: false
+    use_proxy: false
+    timeout: 10
+  check_mode: false
+  changed_when: false
+  failed_when: false
+  no_log: true
+  register: xc_redirect
+
+- name: Confirm HTTP redirects to the verified HTTPS URL
+  ansible.builtin.assert:
+    that:
+      - xc_redirect.status | default(-1) in [301, 302, 307, 308]
+      - xc_redirect.location | default('') == xc_public_url
+    quiet: true
+    fail_msg: "Expected HTTP to redirect to {{ xc_public_url }}."
+
+- name: Confirm the configured HSTS header is served
+  ansible.builtin.assert:
+    that: xc_traffic.strict_transport_security | default('') is search('max-age=[1-9][0-9]*')
+    quiet: true
+    fail_msg: "Expected {{ xc_hostname }} to serve an HSTS header with a positive max-age."
+  when: xc_add_hsts

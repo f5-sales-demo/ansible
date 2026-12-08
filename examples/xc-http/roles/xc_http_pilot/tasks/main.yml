@@ -13,6 +13,9 @@
       - 1 <= xc_origin_port <= 65535
       - xc_route_weight | default(1) is integer
       - 1 <= xc_route_weight | default(1) <= 100
+      - xc_listener_type in ['http', 'https_auto_cert']
+      - xc_listener_type == 'http' or xc_add_hsts is boolean
+      - xc_listener_type == 'http' or xc_tls_policy in ['default_security', 'medium_security', 'low_security']
       - xc_health_path is match('^/([a-zA-Z0-9._~/-])*\Z')
       - xc_expected_body is string and xc_expected_body | length > 0
     fail_msg: Review the generated pilot-vars.json and select a lifecycle playbook.
@@ -35,7 +38,7 @@
     quiet: true
     fail_msg: "XC did not list {{ xc_namespace }} among the namespaces visible to this token."
 
-- name: Check ownership of both targets before changing either
+- name: Check ownership of all targets before writing
   ansible.builtin.include_tasks: observe.yml
   loop: "{{ xc_resources }}"
   loop_control:
@@ -50,23 +53,25 @@
     loop_var: xc_resource
     label: "{{ xc_resource.kind }}/{{ xc_resource.name }}"
 
-- name: Verify public DNS and the HTTP response through XC
+- name: Verify public DNS and the response through XC
   when: xc_action == 'verify'
   block:
     - name: Request the controlled origin through the pilot hostname
       ansible.builtin.uri:
-        url: "http://{{ xc_hostname }}{{ xc_health_path }}"
+        url: "{{ xc_public_url }}"
         follow_redirects: none
         return_content: true
         use_netrc: false
         use_proxy: false
+        validate_certs: true
         timeout: 10
       register: xc_traffic
-      retries: 24
+      retries: "{{ 180 if xc_public_scheme == 'https' else 24 }}"
       delay: 5
       until:
         - xc_traffic.status | default(-1) == 200
         - xc_traffic.content | default('') == xc_expected_body
+        - xc_public_scheme == 'http' or not xc_add_hsts or xc_traffic.strict_transport_security | default('') is search('max-age=[1-9][0-9]*')
       check_mode: false
       failed_when: false
       changed_when: false
@@ -80,5 +85,9 @@
         success_msg: "{{ xc_hostname }} resolved and served the expected origin response"
         fail_msg: >-
           {{ xc_hostname }} did not serve the expected response.
-          {{ 'No HTTP response. Check DNS and connectivity.' if xc_traffic.status | default(-1) == -1
+          {{ 'No HTTP response. Check DNS, connectivity, and certificate readiness.' if xc_traffic.status | default(-1) == -1
              else 'HTTP ' ~ xc_traffic.status ~ ' with an unexpected response.' }}
+
+    - name: Verify the HTTPS listener
+      ansible.builtin.include_tasks: verify-https.yml
+      when: xc_public_scheme == 'https'

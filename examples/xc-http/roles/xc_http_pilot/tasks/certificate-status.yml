@@ -1,0 +1,19 @@
+---
+- name: Read the operational form of the HTTPS load balancer
+  ansible.builtin.include_tasks: read.yml
+  vars:
+    xc_read_url: "{{ xc_namespace_url }}/{{ xc_resource.kind }}/{{ xc_resource.name }}"
+    xc_target: "{{ xc_namespace }}/{{ xc_resource.kind }}/{{ xc_resource.name }}"
+    xc_read_codes: [200]
+
+- name: Report the certificate status recorded by XC
+  vars:
+    xc_vhost_status: "{{ xc_read.json.status[0].virtual_host_status | default({}) }}"
+    xc_auto_cert: "{{ xc_read.json.spec.auto_cert_info | default({}, true) }}"
+  ansible.builtin.debug:
+    msg:
+      virtual_host_state: "{{ xc_vhost_status.state | default('unreported', true) }}"
+      certificate_state: "{{ xc_read.json.spec.cert_state | default('unreported', true) }}"
+      existing_certificate_state: "{{ xc_vhost_status.existing_certificate_state | default('unreported', true) }}"
+      renew_certificate_state: "{{ xc_vhost_status.renew_certificate_state | default('unreported', true) }}"
+      expiry: "{{ xc_auto_cert.auto_cert_expiry | default('unreported', true) }}"

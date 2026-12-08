@@ -1,0 +1,23 @@
+{# At each schema choice, keep the selected field and all unrelated writable fields. #}
+{%- macro compatible(current, desired, path) -%}
+  {%- set choices = xc_resource.choices | default([]) -%}
+  {%- set omit_fields = namespace(keys=[]) -%}
+  {%- for choice in choices if choice.path == path -%}
+    {%- set selected = choice.fields | intersect(desired.keys() | list) -%}
+    {%- if selected -%}
+      {%- set omit_fields.keys = omit_fields.keys + (choice.fields | difference(selected)) -%}
+    {%- endif -%}
+  {%- endfor -%}
+  {
+  {%- for key, value in current.items() if key not in omit_fields.keys -%}
+    {{ key | to_json }}:
+    {%- if value is mapping and desired.get(key) is mapping -%}
+      {{ compatible(value, desired[key], path + [key]) }}
+    {%- else -%}
+      {{ value | to_json }}
+    {%- endif -%}
+    {{ ',' if not loop.last else '' }}
+  {%- endfor -%}
+  }
+{%- endmacro -%}
+{{ compatible(xc_current_spec, xc_resource.spec, []) }}

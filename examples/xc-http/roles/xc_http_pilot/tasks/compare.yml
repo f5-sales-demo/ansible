@@ -7,3 +7,7 @@
 - name: Compare the pilot-managed fields
   ansible.builtin.set_fact:
     xc_changed_fields: "{{ lookup('ansible.builtin.template', 'changed-fields.json.j2') | from_json }}"
+
+- name: Remove alternatives to the configured choices from the writable form
+  ansible.builtin.set_fact:
+    xc_compatible_spec: "{{ lookup('ansible.builtin.template', 'compatible-spec.json.j2') | from_json }}"

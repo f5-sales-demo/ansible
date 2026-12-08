@@ -1,0 +1,100 @@
+---
+title: Manage HTTPS with an automatic certificate
+description: Deploy a public HTTPS load balancer, verify its certificate, and update its TLS settings.
+sidebar:
+  order: 2
+---
+
+This example uses a dedicated origin pool and a public load balancer with
+an XC-managed certificate on port 443. The load balancer redirects HTTP
+requests to HTTPS.
+
+## Running configuration
+
+The planned public endpoint is `ansible-https.f5-sales-demo.com`.
+Use a separate hostname and run ID for the commands below.
+
+## Prerequisites
+
+Set up the [Ubuntu controller](/ansible/en/get-started/) and
+[authorize requests](/ansible/en/guides/authorize/). Choose a hostname in
+an XC-managed public zone that the namespace can use for DNS and automatic
+certificate issuance. The controlled HTTP origin should serve a known
+response at the chosen verification path.
+
+## Preview and apply
+
+Copy `examples/xc-http.inputs.json` to `sandbox-https.json` and fill in
+the tenant origin, namespace, disposable run ID, hostname, origin address,
+port, verification path, and exact expected body. Then generate the HTTPS
+project and run the lifecycle playbooks.
+
+```sh
+python scripts/generate.py --example https --input sandbox-https.json --output sandbox-https
+cd sandbox-https
+ansible-playbook -i inventory.yml apply.yml --check
+ansible-playbook -i inventory.yml apply.yml
+ansible-playbook -i inventory.yml inspect.yml
+ansible-playbook -i inventory.yml verify.yml
+ansible-playbook -i inventory.yml apply.yml
+```
+
+Preview should report two creates and leave both resources absent. Apply
+creates `ansible-<runId>-pool` and `ansible-<runId>-https`. Verify checks
+the configuration, waits for a trusted certificate for the hostname,
+compares the origin response, and checks that HTTP redirects to the same
+path over HTTPS. Certificate issuance can take several minutes. Verify
+retries every five seconds for up to 180 attempts. The final apply
+should report `changed=0`.
+
+## Check issuance and renewal
+
+Set `SANDBOX_HOST` to the hostname from your input file and
+`SANDBOX_PATH` to the verification path, including the leading slash.
+Query every delegated nameserver for the zone. The following example uses
+the `f5-sales-demo.com` authorities and leaves the HTTP redirect unfollowed.
+
+```sh
+for nameserver in $(dig +short NS f5-sales-demo.com); do
+  dig @"$nameserver" "$SANDBOX_HOST" A +norecurse +noall +answer
+done
+curl --silent --show-error --dump-header - --output /dev/null \
+  "http://${SANDBOX_HOST}${SANDBOX_PATH}"
+curl --fail --silent --show-error "https://${SANDBOX_HOST}${SANDBOX_PATH}"
+openssl s_client -connect "${SANDBOX_HOST}:443" -servername "$SANDBOX_HOST" \
+  -verify_hostname "$SANDBOX_HOST" -verify_return_error </dev/null |
+  openssl x509 -noout -issuer -dates -ext subjectAltName
+```
+
+The `inspect.yml` playbook reports the virtual host and auto-certificate
+states from the exact load balancer. For a pending certificate, check the
+delegated DNS answers, then inspect the load balancer's certificate status
+and suggested action in XC. When investigating renewal, compare
+`renew_certificate_state` and the certificate expiry served over TLS.
+Repeat the TLS query to see the new expiry after XC rotates the certificate.
+
+## Change HSTS and the TLS policy
+
+In `pilot-vars.json`, set `xc_add_hsts` to `true` and
+`xc_tls_policy` to `medium_security`. Preview should report one load
+balancer replacement. Apply, verify the resulting configuration and HSTS
+header, and apply again to check convergence. Restore `false` and
+`default_security` and repeat the same steps. The replacement sends only
+the selected TLS policy together with the current `resource_version` and
+preserves unrelated writable settings.
+
+Use `curl --tlsv1.2 --tls-max 1.2` and
+`curl --tlsv1.3 --tls-max 1.3` with the HTTPS URL to record which protocol
+versions the listener negotiates after each change.
+
+## Remove the sandbox resources
+
+```sh
+ansible-playbook -i inventory.yml teardown.yml --check
+ansible-playbook -i inventory.yml teardown.yml
+```
+
+Teardown removes the load balancer before the origin pool. Use
+[exact API reads](/ansible/en/guides/read/) to verify HTTP 404 for both
+objects, and query the authoritative nameservers again to check that the
+sandbox record is gone.
