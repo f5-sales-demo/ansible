@@ -32,6 +32,11 @@ python -m pip install -r requirements.txt
 cp examples/xc-http.inputs.json .env.ansible-inputs.json
 ```
 
+The sample input [`xc-http.inputs.json`](/ansible/_data/ansible-examples/xc-http.inputs.json) contains placeholder values.
+
+```json file=../_data/ansible-examples/xc-http.inputs.json
+```
+
 Edit `.env.ansible-inputs.json`. Set `apiUrl` to the tenant HTTPS origin, `namespace` to
 the existing namespace, and `runId` to a unique lowercase ID. Set `hostname`
 to the fresh public hostname, and set `origin`, `originPort`, `healthPath`,
@@ -58,6 +63,16 @@ Inspection confirms namespace visibility and reads the exact load balancer
 and origin pool names. It reports `changed=0`. A new run ID should show
 both objects absent and two planned creates. For existing objects, check
 the planned operations before applying.
+
+The generated [`inventory.yml`](/ansible/_data/ansible-examples/inventory.yml) runs the playbooks on the controller.
+
+```yaml file=../_data/ansible-examples/inventory.yml
+```
+
+The read-only [`inspect.yml`](/ansible/_data/ansible-examples/inspect.yml) selects the inspection action.
+
+```yaml file=../_data/ansible-examples/inspect.yml
+```
 
 Continue with the [HTTP lifecycle](/ansible/en/lifecycle/). For command arguments and
 agent tools, see the [xcsh reference](/ansible/en/reference/xcsh/).

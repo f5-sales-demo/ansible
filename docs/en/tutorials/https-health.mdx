@@ -48,6 +48,11 @@ and `expectedBody` to the exact response expected there. The generated
 The demo response at `/httpbin/base64/eyJoZWFsdGgiOnRydWV9` is
 `{"health":true}`.
 
+[`https-health.json`](/ansible/_data/ansible-examples/https-health.json) sets the initial origin probe path.
+
+```json file=../../_data/ansible-examples/https-health.json
+```
+
 ```sh
 python scripts/generate.py --example https-health --input sandbox-health.json --output sandbox-health
 cd sandbox-health
