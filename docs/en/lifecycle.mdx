@@ -2,12 +2,14 @@
 title: Run the HTTP lifecycle
 description: Apply, verify, update, and remove the HTTP load balancer and origin pool.
 sidebar:
-  hidden: true
+  order: 2
 ---
 
 From the sandbox project created in the [quickstart](/ansible/en/quickstart/),
 apply the previewed changes and verify your public endpoint. Use your own
 hostname and run ID for the apply and teardown steps. [Live configuration](/ansible/en/tutorials/live-http-example/)
+
+## Apply and verify
 
 ```sh
 ansible-playbook -i inventory.yml apply.yml
@@ -15,19 +17,20 @@ ansible-playbook -i inventory.yml verify.yml
 ansible-playbook -i inventory.yml apply.yml
 ```
 
-The verification playbook checks both resources and waits for an HTTP 200
-with the configured response body through the public hostname. The repeat
-apply should report `changed=0`.
+A fresh apply creates the pool before the load balancer and reports
+`changed=2`. Verify checks both resources and waits for HTTP 200 with
+the configured response body. The repeat apply should report `changed=0`.
+If apply stops midway, run `inspect.yml` before retrying.
+
+## Replace the load balancer
 
 Set `xc_route_weight` to `2` in `pilot-vars.json`. Run
-`ansible-playbook -i inventory.yml apply.yml --check` and expect one planned
-load balancer replacement. Apply, verify, and apply again. Weight changes
-the configuration while the single pool continues to receive all traffic.
+`ansible-playbook -i inventory.yml apply.yml --check` and expect one
+planned replacement. Apply, verify, and apply again to check convergence.
+The single pool continues to receive all traffic.
 
-From xcsh, use `/ansible check` for previews and `/ansible run` for apply,
-verification, and teardown. Supply the playbook and inventory paths as a
-JSON object, for example `{"playbook":"verify.yml","inventory":"inventory.yml"}`.
-Use distinct run IDs and hostnames to compare direct and xcsh runs.
+Use separate run IDs and hostnames to compare direct Ansible and xcsh.
+[xcsh commands and tools](/ansible/en/reference/xcsh/)
 
 ## Remove the resources
 
@@ -37,9 +40,11 @@ then the origin pool.
 ```sh
 ansible-playbook -i inventory.yml teardown.yml --check
 ansible-playbook -i inventory.yml teardown.yml
+ansible-playbook -i inventory.yml inspect.yml
 ```
 
-Independently query the tenant API for both exact names in the namespace.
+Inspection should report both resources absent. Independently query the
+tenant API for both exact names in the namespace.
 Expect HTTP 404 for `ansible-<runId>-http` under `http_loadbalancers` and
 `ansible-<runId>-pool` under `origin_pools`. Query an authoritative name
 server for the pilot hostname and confirm that the record has been removed.
@@ -48,11 +53,12 @@ server for the pilot hostname and confirm that the record has been removed.
 
 The shared `ansible.builtin.uri` role checks the resource's namespace, name,
 and run label before it writes or deletes. GET requests can run in check
-mode, and the role skips its write tasks. The role compares the managed fields in the server's writable `replace_form`, preserves unrelated writable
-fields, and sends the server's `resource_version` on PUT. The managed domain,
-route-pool, and origin-server lists are authoritative. A stale version ends
-the run. If the write response is ambiguous, the role reads the resource
-again and checks the desired state before reporting success.
+mode, and the role skips writes. The role requests `response_format=2` on
+GET and compares the managed fields in the writable `replace_form`. It
+preserves unrelated writable fields and sends the current
+`resource_version` on PUT. The managed domain, route-pool, and origin-server
+lists are authoritative. A stale version ends the run. After an ambiguous
+write, the role checks the desired state through an exact read.
 
 The paths and replacement rules follow the F5 Distributed Cloud
 [OpenAPI release](https://github.com/f5-sales-demo/api-specs-enriched/releases/tag/v12.5.6)

@@ -17,17 +17,25 @@ hero:
       icon: right-arrow
       variant: primary
     - text: Browse tutorials
-      link: /ansible/en/tutorials/
+      link: /ansible/en/#examples
       variant: secondary
 ---
 
-Use Ansible on Ubuntu to manage F5 Distributed Cloud API resources.
-[View the live HTTP example](/ansible/en/tutorials/live-http-example/) to
-see the public endpoint and its verified configuration. Follow the HTTP
-tutorial to create, verify, update, and remove the same resources in your
-own sandbox.
+## Examples
 
-- [Get started](/ansible/en/get-started/) with the controller and generated project.
-- [Tutorials](/ansible/en/tutorials/) lists runnable HTTP and HTTPS examples.
-- [Guides](/ansible/en/guides/) covers everyday operations, from authorization to removal.
-- [Reference](/ansible/en/reference/) maps API families and xcsh commands. [Troubleshooting](/ansible/en/troubleshooting/) covers ambiguous writes, conflicts, and access errors.
+Use a separate hostname and run ID for each sandbox deployment.
+
+| Example | Sandbox exercise | Markdown |
+| --- | --- | --- |
+| [HTTP load balancer](/ansible/en/tutorials/live-http-example/) | Create, update, and remove the resources in the [HTTP lifecycle](/ansible/en/lifecycle/). | [Markdown](/ansible/en/tutorials/live-http-example.md) |
+| [Managed HTTPS](/ansible/en/tutorials/managed-https/) | Check certificate issuance, redirects, HSTS, and TLS policy. | [Markdown](/ansible/en/tutorials/managed-https.md) |
+| [Origin health checks](/ansible/en/tutorials/https-health/) | Observe a failed probe and restore service. | [Markdown](/ansible/en/tutorials/https-health.md) |
+| [API schema enforcement](/ansible/en/tutorials/https-api/) | Reject a request with the wrong field type. | [Markdown](/ansible/en/tutorials/https-api.md) |
+| [HTTPS security toggles](/ansible/en/tutorials/https-security/) | Enable, disable, and restore a security control. | [Markdown](/ansible/en/tutorials/https-security.md) |
+
+## Reference and troubleshooting
+
+- Review request safeguards and endpoint contracts. [Common API controls](/ansible/en/concepts/common-controls/) · [API families](/ansible/en/reference/api-families/)
+- Run Ansible from xcsh. [Commands and tools](/ansible/en/reference/xcsh/)
+- Investigate a failed request or uncertain write. [Diagnose request failures](/ansible/en/troubleshooting/diagnose-requests/) · [Recover an ambiguous write](/ansible/en/troubleshooting/recover-write/)
+- Turn reusable playbooks into modules. [Design an API collection](/ansible/en/best-practices/design-a-collection/)

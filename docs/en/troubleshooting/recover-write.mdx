@@ -20,7 +20,7 @@ checks that the exact object is absent. An unconfirmed operation fails
 with a redacted diagnostic.
 
 If readback confirms the intended state, continue with
-[verification](/ansible/en/guides/verify/) after apply, or check for absence after
-[teardown](/ansible/en/guides/remove/). If it does not, confirm ownership and
+[verification](/ansible/en/lifecycle/#apply-and-verify) after apply, or check for absence after
+[teardown](/ansible/en/lifecycle/#remove-the-resources). If it does not, confirm ownership and
 review the new preview before issuing a write. A stale version requires
 a fresh read and comparison.
