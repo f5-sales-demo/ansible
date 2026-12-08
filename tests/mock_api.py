@@ -24,8 +24,10 @@ NAMESPACE = "/api/config/namespaces/ansible-sandbox"
 POOL = f"{NAMESPACE}/origin_pools/ansible-sample-1-pool"
 LB = f"{NAMESPACE}/http_loadbalancers/ansible-sample-1-http"
 HTTPS_LB = f"{NAMESPACE}/http_loadbalancers/ansible-sample-1-https"
+HEALTH = f"{NAMESPACE}/healthchecks/ansible-sample-1-health"
 POOL_COLLECTION = POOL.rsplit("/", 1)[0]
 LB_COLLECTION = LB.rsplit("/", 1)[0]
+HEALTH_COLLECTION = HEALTH.rsplit("/", 1)[0]
 TOKEN = secrets.token_urlsafe(32)
 
 
@@ -72,7 +74,8 @@ class XCHandler(BaseHTTPRequestHandler):
         elif method == "GET":
             self.read_object(path, parse_qs(url.query).get("response_format") == ["2"])
         elif method == "DELETE":
-            if path == POOL and (LB in api.objects or HTTPS_LB in api.objects):
+            dependents = {POOL: (LB, HTTPS_LB), HEALTH: (POOL,)}
+            if any(target in api.objects for target in dependents.get(path, ())):
                 self.respond(409)
             else:
                 self.respond(200 if api.objects.pop(path, None) else 404)
@@ -126,6 +129,13 @@ class XCHandler(BaseHTTPRequestHandler):
                 return
         if path == HTTPS_LB and not self.valid_https(request["spec"]):
             self.respond(400)
+            return
+        if (
+            path == POOL
+            and request["spec"].get("healthcheck")
+            and HEALTH not in api.objects
+        ):
+            self.respond(409)
             return
         api.revision += 1
         request["resource_version"] = str(api.revision)
@@ -325,6 +335,43 @@ def https_campaign(run: PlaybookRunner, server: XCServer) -> None:
     assert not server.objects
 
 
+def health_campaign(run: PlaybookRunner, server: XCServer) -> None:
+    run.generate("https-health")
+    run("apply", "--check", changed=3)
+    run(
+        "apply",
+        changed=3,
+        writes=(
+            ("POST", HEALTH_COLLECTION),
+            ("POST", POOL_COLLECTION),
+            ("POST", LB_COLLECTION),
+        ),
+    )
+    run("apply", changed=0)
+    assert server.objects[POOL]["spec"]["healthcheck"] == [
+        {"name": "ansible-sample-1-health", "namespace": "ansible-sandbox"}
+    ]
+    run.params["xc_origin_health_path"] = "/httpbin/status/404"
+    server.objects[HEALTH]["metadata"]["labels"]["ansible-pilot"] = "another-owner"
+    run("apply", error="unexpected identity or ownership")
+    server.objects[HEALTH]["metadata"]["labels"]["ansible-pilot"] = "sample-1"
+    run("apply", "--check", changed=1)
+    run("apply", changed=1, writes=(("PUT", HEALTH),))
+    assert (
+        server.objects[HEALTH]["spec"]["http_health_check"]["path"]
+        == "/httpbin/status/404"
+    )
+    run.params["xc_origin_health_path"] = "/httpbin/status/200"
+    run("apply", changed=1, writes=(("PUT", HEALTH),))
+    run("apply", changed=0)
+    run(
+        "teardown",
+        changed=3,
+        writes=(("DELETE", HTTPS_LB), ("DELETE", POOL), ("DELETE", HEALTH)),
+    )
+    assert not server.objects
+
+
 def campaign(scratch: Path) -> None:
     certificate = scratch / "cert.pem"
     key = scratch / "key.pem"
@@ -361,6 +408,7 @@ def campaign(scratch: Path) -> None:
         try:
             http_campaign(runner, server)
             https_campaign(runner, server)
+            health_campaign(runner, server)
         finally:
             server.shutdown()
             thread.join()
