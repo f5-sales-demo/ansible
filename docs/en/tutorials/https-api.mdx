@@ -11,8 +11,24 @@ request-body validation to a managed HTTPS load balancer.
 
 ## Running configuration
 
-The planned public endpoint is `ansible-https-api.f5-sales-demo.com`.
-Run enforcement updates and teardown on a separate sandbox hostname.
+[Open the live example](https://ansible-https-api.f5-sales-demo.com/httpbin/base64/eyJoZWFsdGgiOnRydWV9).
+The deployment uses the F5 demo HTTPBin on port 80 in the
+`ansible` namespace of `f5-sales-demo`.
+
+| Setting | Verified value |
+| --- | --- |
+| Run ID and ownership label | `live-api` |
+| Load balancer | `ansible-live-api-https` |
+| Origin pool | `ansible-live-api-pool` |
+| Public listener | XC-managed certificate on port 443 with HTTP-to-HTTPS redirection |
+| API definition | `ansible-live-api-api` with blocking body validation |
+| Swagger object | Exact stored version of `ansible-live-api-swagger` |
+
+An integer quantity returns HTTP 200 and the same field supplied as a string returns HTTP 403. On 2026-12-08, independent API reads confirmed the explicit
+references and ownership label. Both authoritative nameservers answered
+for the hostname, the served certificate was trusted for it, and repeat
+apply reported `changed=0`. Use a separate hostname and
+run ID for the sandbox exercises. [Source profile](https://github.com/f5-sales-demo/ansible/tree/2b70e82d687de3b4408d643d3efcc62a9eb77604/examples/profiles)
 
 ## Prerequisites
 
