@@ -11,16 +11,26 @@ HTTPS listener. Each project uses its own hostname, origin pool, and
 
 ## Running configuration
 
-This table lists the planned public names. The sandbox
-commands use separate hostnames and ownership labels.
+Use a separate hostname and run ID for sandbox replacements.
 
-| Control | Generator selector | Planned hostname |
+| Control | Generator selector | Verified public endpoint |
 | --- | --- | --- |
-| WAF | `https-waf` | `ansible-https-waf.f5-sales-demo.com` |
-| Passive API discovery | `https-api-discovery` | `ansible-https-api-discovery.f5-sales-demo.com` |
-| Load balancer rate limit | `https-rate-limit` | `ansible-https-rate-limit.f5-sales-demo.com` |
-| IP reputation | `https-ip-reputation` | `ansible-https-ip-reputation.f5-sales-demo.com` |
-| Malicious user detection | `https-malicious-user-detection` | `ansible-https-malicious-user-detection.f5-sales-demo.com` |
+| WAF | `https-waf` | [ansible-https-waf.f5-sales-demo.com](https://ansible-https-waf.f5-sales-demo.com/httpbin/base64/eyJoZWFsdGgiOnRydWV9) |
+| Passive API discovery | `https-api-discovery` | [ansible-https-api-discovery.f5-sales-demo.com](https://ansible-https-api-discovery.f5-sales-demo.com/httpbin/base64/eyJoZWFsdGgiOnRydWV9) |
+| Load balancer rate limit | `https-rate-limit` | [ansible-https-rate-limit.f5-sales-demo.com](https://ansible-https-rate-limit.f5-sales-demo.com/httpbin/base64/eyJoZWFsdGgiOnRydWV9) |
+| IP reputation | `https-ip-reputation` | [ansible-https-ip-reputation.f5-sales-demo.com](https://ansible-https-ip-reputation.f5-sales-demo.com/httpbin/base64/eyJoZWFsdGgiOnRydWV9) |
+| Malicious user detection | `https-malicious-user-detection` | [ansible-https-malicious-user-detection.f5-sales-demo.com](https://ansible-https-malicious-user-detection.f5-sales-demo.com/httpbin/base64/eyJoZWFsdGgiOnRydWV9) |
+
+Each load balancer has an XC-managed certificate on port 443 and
+redirects HTTP to HTTPS. Each runs in the `ansible` namespace
+with its own origin pool, public hostname, and run label. The WAF example
+also owns the blocking firewall referenced by its listener.
+
+The deployments were verified on 2026-12-08 with independent API
+and DNS reads, trusted HTTPS, and the normal HTTPBin response. Both
+controllers qualified enable, disable, restore, and teardown on
+disposable targets. The traffic checks cover ordinary application
+requests. [Source profiles](https://github.com/f5-sales-demo/ansible/tree/0295c74ff0f4c0f5e66fcee0bacf63cbfde1f9f4/examples/profiles)
 
 ## Prerequisites
 
@@ -62,6 +72,13 @@ The fields below appear in `viewshttp_loadbalancerCreateSpecType` and
 `viewshttp_loadbalancerReplaceSpecType` from the
 [pinned v12.5.6 OpenAPI release](https://github.com/f5-sales-demo/api-specs-enriched/releases/tag/v12.5.6).
 Each row identifies the scope or prerequisite for qualifying behavior.
+
+The HTTPBin origin supplies status responses and JSON echo for the live
+profiles. Browser instrumentation for bot and client-side protection,
+an issuer and test credentials for JWT validation, a file-handling flow
+for malware protection, and an application integrated with Threat Mesh
+require separate fixtures. The matrix lists the policy and entitlement
+dependencies for those exercises.
 
 | Control | Writable fields or choices | Dependency or observable behavior |
 | --- | --- | --- |
