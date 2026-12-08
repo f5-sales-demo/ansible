@@ -17,6 +17,8 @@
       - xc_listener_type == 'http' or xc_add_hsts is boolean
       - xc_listener_type == 'http' or xc_tls_policy in ['default_security', 'medium_security', 'low_security']
       - xc_api_validation is undefined or (xc_listener_type == 'https_auto_cert' and xc_api_validation in ['block', 'disabled'])
+      - xc_security_control is undefined or (xc_listener_type == 'https_auto_cert' and xc_security_control in xc_security_settings)
+      - xc_security_control is undefined or xc_security_enabled is boolean
       - xc_health_path is match('^/([a-zA-Z0-9._~/-])*\Z')
       - xc_origin_health_path is undefined or xc_origin_health_path is match('^/([a-zA-Z0-9._~/-])*\Z')
       - xc_expected_body is string and xc_expected_body | length > 0

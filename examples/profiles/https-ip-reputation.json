@@ -1,0 +1,7 @@
+{
+  "xc_listener": "https_auto_cert",
+  "xc_add_hsts": false,
+  "xc_tls_policy": "default_security",
+  "xc_security_control": "ip-reputation",
+  "xc_security_enabled": true
+}

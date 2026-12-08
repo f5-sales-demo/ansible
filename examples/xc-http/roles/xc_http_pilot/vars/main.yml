@@ -82,6 +82,63 @@ xc_api_definition_resources:
     choices:
       - path: []
         fields: [mixed_schema_origin, strict_schema_origin]
+xc_waf_name: "ansible-{{ xc_run_id }}-waf"
+xc_waf_resources:
+  - kind: app_firewalls
+    name: "{{ xc_waf_name }}"
+    spec:
+      blocking: {}
+      default_detection_settings: {}
+    choices:
+      - path: []
+        fields: [blocking, monitoring]
+      - path: []
+        fields: [default_detection_settings, detection_settings]
+xc_security_settings:
+  waf:
+    enabled:
+      app_firewall:
+        name: "{{ xc_waf_name }}"
+        namespace: "{{ xc_namespace }}"
+    disabled:
+      disable_waf: {}
+  api-discovery:
+    enabled:
+      enable_api_discovery:
+        default_api_auth_discovery: {}
+        disable_learn_from_redirect_traffic: {}
+    disabled:
+      disable_api_discovery: {}
+  rate-limit:
+    enabled:
+      rate_limit:
+        no_ip_allowed_list: {}
+        no_policies: {}
+        rate_limiter:
+          total_number: 600
+          unit: MINUTE
+          period_multiplier: 1
+          burst_multiplier: 2
+          token_bucket: {}
+          action_block:
+            seconds:
+              duration: 30
+    disabled:
+      disable_rate_limit: {}
+  ip-reputation:
+    enabled:
+      enable_ip_reputation:
+        ip_threat_categories: [SPAM_SOURCES]
+    disabled:
+      disable_ip_reputation: {}
+  malicious-user-detection:
+    enabled:
+      enable_malicious_user_detection: {}
+    disabled:
+      disable_malicious_user_detection: {}
+xc_lb_security_spec: >-
+  {{ xc_security_settings[xc_security_control]['enabled' if xc_security_enabled else 'disabled']
+     if xc_security_control is defined else {} }}
 xc_api_headers:
   Authorization: "APIToken {{ lookup('ansible.builtin.env', 'XCSH_API_TOKEN') }}"
   Accept: application/json
@@ -91,7 +148,7 @@ xc_delivery_resources:
     spec: "{{ xc_pool_spec | combine(xc_pool_healthcheck) }}"
   - kind: http_loadbalancers
     name: "{{ xc_lb_name }}"
-    spec: "{{ xc_lb_spec | combine({xc_listener_type: xc_listener_spec}, xc_api_lb_spec) }}"
+    spec: "{{ xc_lb_spec | combine({xc_listener_type: xc_listener_spec}, xc_api_lb_spec, xc_lb_security_spec) }}"
     choices:
       - path: []
         fields: [http, https, https_auto_cert]
@@ -103,7 +160,32 @@ xc_delivery_resources:
         fields: [api_specification, disable_api_definition]
       - path: [api_specification]
         fields: [validation_all_spec_endpoints, validation_custom_list, validation_disabled]
+      - path: []
+        fields: [app_firewall, disable_waf]
+      - path: []
+        fields: [enable_api_discovery, disable_api_discovery]
+      - path: []
+        fields: [rate_limit, api_rate_limit, disable_rate_limit]
+      - path: []
+        fields: [enable_ip_reputation, disable_ip_reputation]
+      - path: []
+        fields: [enable_malicious_user_detection, disable_malicious_user_detection]
+      - path: [enable_api_discovery]
+        fields: [default_api_auth_discovery, custom_api_auth_discovery]
+      - path: [enable_api_discovery]
+        fields: [disable_learn_from_redirect_traffic, enable_learn_from_redirect_traffic]
+      - path: [rate_limit]
+        fields: [no_ip_allowed_list, custom_ip_allowed_list, ip_allowed_list]
+      - path: [rate_limit]
+        fields: [no_policies, policies]
+      - path: [rate_limit, rate_limiter]
+        fields: [token_bucket, leaky_bucket]
+      - path: [rate_limit, rate_limiter]
+        fields: [action_block, disabled]
+      - path: [rate_limit, rate_limiter, action_block]
+        fields: [hours, minutes, seconds]
 xc_resources: >-
   {{ (xc_api_definition_resources if xc_api_validation is defined else [])
      + (xc_healthcheck_resources if xc_origin_health_path is defined else [])
+     + (xc_waf_resources if xc_security_control | default('') == 'waf' else [])
      + xc_delivery_resources }}
