@@ -1,4 +1,4 @@
-"""Generate a standalone XC HTTP example from a JSON input file."""
+"""Generate a standalone XC load balancer example from a JSON input file."""
 
 import argparse
 import ipaddress
@@ -10,6 +10,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "xc-http"
+PROFILES = EXAMPLE.parent / "profiles"
 LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
 RUN_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,39}[a-z0-9]")
 API_ORIGIN = re.compile(r"https://[a-zA-Z0-9.-]+(?::[0-9]{1,5})?/?")
@@ -91,8 +92,15 @@ def project_variables(inputs):
     }
 
 
-def generate(inputs, output):
+def generate(inputs: object, output: Path, example: str = "http") -> Path:
+    """Write a standalone project, applying the selected bundled profile."""
     variables = project_variables(inputs)
+    if example != "http":
+        if example not in example_names():
+            message = f"Unknown example: {example}."
+            raise ValueError(message)
+        profile = json.loads((PROFILES / f"{example}.json").read_text(encoding="utf-8"))
+        variables.update(profile)
     # Claim the directory before copying so concurrent runs cannot overwrite it.
     output.mkdir(mode=0o700)
     try:
@@ -106,15 +114,22 @@ def generate(inputs, output):
     return output.resolve()
 
 
+def example_names() -> list[str]:
+    """List valid generator selectors."""
+    return ["http", *(profile.stem for profile in sorted(PROFILES.glob("*.json")))]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", required=True, type=Path, help="JSON input file")
     parser.add_argument("--output", required=True, help="new project directory under an existing parent")
+    parser.add_argument("--example", choices=example_names(), default="http", help="example profile")
     args = parser.parse_args()
     if not args.output.strip() or any(unicodedata.category(char) == "Cc" for char in args.output):
         parser.error("--output must identify a new project directory")
     try:
-        print(generate(json.loads(args.input.read_text(encoding="utf-8")), Path(args.output)))
+        inputs = json.loads(args.input.read_text(encoding="utf-8"))
+        print(generate(inputs, Path(args.output), args.example))
     except (ValueError, OSError) as error:
         parser.exit(1, f"Generation failed: {error}\n")
 

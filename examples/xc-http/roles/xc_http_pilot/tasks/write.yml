@@ -20,7 +20,7 @@
       {{ {'metadata': xc_identity | combine({'labels': {xc_owner_label: xc_run_id}}), 'spec': xc_resource.spec}
          if xc_operation == 'create'
          else {'metadata': xc_read.json.replace_form.metadata | combine(xc_identity),
-               'spec': xc_current_spec | combine(xc_changed_fields, recursive=true),
+               'spec': xc_compatible_spec | combine(xc_changed_fields, recursive=true),
                'resource_version': xc_read.json.resource_version} if xc_operation == 'replace'
          else omit }}
     status_code: [200, 201, 204]
@@ -58,7 +58,9 @@
 
 - name: "Confirm {{ xc_operation }} by readback for {{ xc_target }}"
   ansible.builtin.assert:
-    that: (xc_read.status == 404) if xc_operation == 'delete' else (xc_read.status == 200 and not xc_changed_fields)
+    that: >-
+      (xc_read.status == 404) if xc_operation == 'delete'
+      else (xc_read.status == 200 and not xc_changed_fields and xc_compatible_spec == xc_current_spec)
     quiet: true
     fail_msg: >-
       {{ xc_operation }} {{ xc_target }} returned HTTP {{ xc_write.status | default(-1) }}.

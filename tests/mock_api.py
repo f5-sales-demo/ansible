@@ -18,6 +18,7 @@ SAMPLE = ROOT / "examples" / "xc-http.inputs.json"
 NAMESPACE = "/api/config/namespaces/ansible-sandbox"
 POOL = f"{NAMESPACE}/origin_pools/ansible-sample-1-pool"
 LB = f"{NAMESPACE}/http_loadbalancers/ansible-sample-1-http"
+HTTPS_LB = f"{NAMESPACE}/http_loadbalancers/ansible-sample-1-https"
 TOKEN = "mock-credential-must-not-appear"
 
 
@@ -53,7 +54,7 @@ class XCHandler(BaseHTTPRequestHandler):
                 # Real servers can add writable defaults alongside managed values.
                 if path == POOL:
                     form["spec"]["origin_servers"][0]["public_name"]["refresh_interval"] = 0
-                if path == LB:
+                if path in (LB, HTTPS_LB):
                     form["spec"]["default_route_pools"][0]["pool"]["tenant"] = ""
                 want_form = parse_qs(url.query).get("response_format") == ["2"]
                 self.respond(
@@ -67,7 +68,7 @@ class XCHandler(BaseHTTPRequestHandler):
                 self.respond(404)
             return
         if method == "DELETE":
-            if path == POOL and LB in api.objects:
+            if path == POOL and (LB in api.objects or HTTPS_LB in api.objects):
                 self.respond(409)
             else:
                 self.respond(200 if api.objects.pop(path, None) else 404)
@@ -75,7 +76,7 @@ class XCHandler(BaseHTTPRequestHandler):
         request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         if method == "POST":
             path += "/" + request["metadata"]["name"]
-            if path in api.objects or (path == LB and POOL not in api.objects):
+            if path in api.objects or (path in (LB, HTTPS_LB) and POOL not in api.objects):
                 self.respond(409)
                 return
         if method == "PUT":
@@ -85,6 +86,17 @@ class XCHandler(BaseHTTPRequestHandler):
                 api.stale = False
             if not existing or request["resource_version"] != existing["resource_version"]:
                 self.respond(409)
+                return
+        if path == HTTPS_LB:
+            spec = request["spec"]
+            listener = spec["https_auto_cert"]
+            policies = {"default_security", "medium_security", "low_security", "custom_security"}
+            if (
+                {"http", "https"} & spec.keys()
+                or "port_ranges" in listener
+                or len(policies & listener["tls_config"].keys()) != 1
+            ):
+                self.respond(400)
                 return
         api.revision += 1
         request["resource_version"] = str(api.revision)
@@ -224,6 +236,48 @@ def campaign(scratch):
             run("teardown", changed=2, writes=(("DELETE", LB), ("DELETE", POOL)))
             assert not server.objects
             run("teardown", changed=0)
+
+            play = scratch / "https"
+            subprocess.run(
+                [sys.executable, str(ROOT / "scripts" / "generate.py"), "--example", "https",
+                 "--input", str(inputs_file), "--output", str(play)],
+                check=True,
+                capture_output=True,
+                timeout=15,
+            )
+            variables = play / "pilot-vars.json"
+            params = json.loads(variables.read_text(encoding="utf-8"))
+            run("apply", "--check", changed=2)
+            run("apply", changed=2, writes=(("POST", pool_collection), ("POST", lb_collection)))
+            run("inspect", changed=0)
+            run("apply", changed=0)
+            https = server.objects[HTTPS_LB]["spec"]["https_auto_cert"]
+            assert https["port"] == 443
+            assert https["http_redirect"] is True
+            assert https["tls_config"] == {"default_security": {}}
+            https["server_name"] = "preserve"
+            server.objects[HTTPS_LB]["spec"]["http"] = {"port": 80}
+            https["port_ranges"] = "443"
+            params.update(xc_tls_policy="medium_security", xc_add_hsts=True)
+            run("apply", "--check", changed=1)
+            server.errors["PUT", HTTPS_LB] = (503, True)
+            run("apply", changed=1, writes=(("PUT", HTTPS_LB),))
+            result = server.objects[HTTPS_LB]["spec"]
+            assert "http" not in result
+            assert result["https_auto_cert"] == {
+                "port": 443,
+                "http_redirect": True,
+                "add_hsts": True,
+                "tls_config": {"medium_security": {}},
+                "server_name": "preserve",
+            }
+            run("apply", changed=0)
+            params.update(xc_tls_policy="default_security", xc_add_hsts=False)
+            server.stale = True
+            run("apply", error="stale resource_version", writes=(("PUT", HTTPS_LB),))
+            run("apply", changed=1, writes=(("PUT", HTTPS_LB),))
+            run("teardown", changed=2, writes=(("DELETE", HTTPS_LB), ("DELETE", POOL)))
+            assert not server.objects
         finally:
             server.shutdown()
             thread.join()
