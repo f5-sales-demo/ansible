@@ -39,8 +39,11 @@ issuance. Use a controlled HTTP origin with a known verification response.
 
 Copy `examples/xc-http.inputs.json` to `sandbox-https.json` and fill in
 the tenant origin, namespace, disposable run ID, hostname, origin address,
-port, verification path, and exact expected body. Then generate the HTTPS
-project and run the lifecycle playbooks.
+port, verification path, and exact expected body. The generator applies
+[`https.json`](/ansible/_data/ansible-examples/https.json) to select the listener and TLS defaults.
+
+```json file=../../_data/ansible-examples/https.json
+```
 
 ```sh
 python scripts/generate.py --example https --input sandbox-https.json --output sandbox-https

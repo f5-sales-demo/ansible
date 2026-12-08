@@ -38,13 +38,18 @@ load balancers in the sandbox namespace.
 
 Use the existing controlled demo origin that serves HTTPBin under
 `/httpbin`. HTTPBin echoes both synthetic request bodies. For an
-isolated sandbox, the repository also provides a small standalone fixture in
-`examples/fixtures/widget-api/server.py` with the same tutorial paths.
+isolated sandbox, the standalone [`server.py`](/ansible/_data/ansible-examples/widget-server.py)
+serves the same tutorial paths.
 
 Use `/httpbin/base64/eyJoZWFsdGgiOnRydWV9` and `{"health":true}` as
 the verification path and response body when filling in the input copy.
 
 ## Preview and apply
+
+The [`https-api.json`](/ansible/_data/ansible-examples/https-api.json) profile selects blocking validation.
+
+```json file=../../_data/ansible-examples/https-api.json
+```
 
 ```sh
 python scripts/generate.py --example https-api --input sandbox-api.json --output sandbox-api
@@ -60,6 +65,12 @@ generated project's `openapi.json`, records the exact version and digest
 in `.swagger-receipt.json`, and creates an API definition, origin pool, and
 load balancer. Repeat apply should reuse the version and report
 `changed=0`. Keep the private receipt with the project until teardown.
+
+The generator copies [`openapi.json`](/ansible/_data/ansible-examples/openapi.json) into the project. It declares
+`POST /httpbin/post` and requires an integer `quantity`.
+
+```json file=../../_data/ansible-examples/openapi.json
+```
 
 ## Check blocking enforcement
 
@@ -93,3 +104,8 @@ before deleting the exact Swagger version. Verify HTTP 404 for the three
 configuration resources and the versioned storage URL in the receipt.
 Check authoritative DNS for absence of the sandbox hostname and the
 certificate challenge record.
+
+## Standalone Python origin fixture
+
+```python file=../../_data/ansible-examples/widget-server.py
+```

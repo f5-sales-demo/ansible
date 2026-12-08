@@ -22,6 +22,16 @@ A fresh apply creates the pool before the load balancer and reports
 the configured response body. The repeat apply should report `changed=0`.
 If apply stops midway, run `inspect.yml` before retrying.
 
+[`apply.yml`](/ansible/_data/ansible-examples/apply.yml) reconciles the configuration.
+
+```yaml file=../_data/ansible-examples/apply.yml
+```
+
+[`verify.yml`](/ansible/_data/ansible-examples/verify.yml) checks the configuration and endpoint.
+
+```yaml file=../_data/ansible-examples/verify.yml
+```
+
 ## Replace the load balancer
 
 Set `xc_route_weight` to `2` in `pilot-vars.json`. Run
@@ -49,7 +59,18 @@ Expect HTTP 404 for `ansible-<runId>-http` under `http_loadbalancers` and
 `ansible-<runId>-pool` under `origin_pools`. Query an authoritative name
 server for the pilot hostname and confirm that the record has been removed.
 
+[`teardown.yml`](/ansible/_data/ansible-examples/teardown.yml) selects the removal action.
+
+```yaml file=../_data/ansible-examples/teardown.yml
+```
+
 ## How updates work
+
+Each entry point imports [`lifecycle.yml`](/ansible/_data/ansible-examples/lifecycle.yml), which loads the generated
+variables and runs the same role.
+
+```yaml file=../_data/ansible-examples/lifecycle.yml
+```
 
 The shared `ansible.builtin.uri` role checks the resource's namespace, name,
 and run label before it writes or deletes. GET requests can run in check

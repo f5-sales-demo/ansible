@@ -1,0 +1,13 @@
+# Canonical examples published alongside the Ansible guides.
+examples/xc-http.inputs.json -> ansible-examples/xc-http.inputs.json
+examples/xc-http/inventory.yml -> ansible-examples/inventory.yml
+examples/xc-http/inspect.yml -> ansible-examples/inspect.yml
+examples/xc-http/apply.yml -> ansible-examples/apply.yml
+examples/xc-http/verify.yml -> ansible-examples/verify.yml
+examples/xc-http/teardown.yml -> ansible-examples/teardown.yml
+examples/xc-http/lifecycle.yml -> ansible-examples/lifecycle.yml
+examples/profiles/https.json -> ansible-examples/https.json
+examples/profiles/https-health.json -> ansible-examples/https-health.json
+examples/profiles/https-api.json -> ansible-examples/https-api.json
+examples/fixtures/widget-api/openapi.json -> ansible-examples/openapi.json
+examples/fixtures/widget-api/server.py -> ansible-examples/widget-server.py
