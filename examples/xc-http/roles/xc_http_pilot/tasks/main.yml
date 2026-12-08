@@ -17,6 +17,7 @@
       - xc_listener_type == 'http' or xc_add_hsts is boolean
       - xc_listener_type == 'http' or xc_tls_policy in ['default_security', 'medium_security', 'low_security']
       - xc_health_path is match('^/([a-zA-Z0-9._~/-])*\Z')
+      - xc_origin_health_path is undefined or xc_origin_health_path is match('^/([a-zA-Z0-9._~/-])*\Z')
       - xc_expected_body is string and xc_expected_body | length > 0
     fail_msg: Review the generated pilot-vars.json and select a lifecycle playbook.
 
