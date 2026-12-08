@@ -1,0 +1,99 @@
+---
+title: Enable and restore HTTPS security controls
+description: Review the XC load balancer security choices and exercise one control at a time.
+sidebar:
+  order: 5
+---
+
+Use these profiles to change one security control on a dedicated managed
+HTTPS listener. Each project uses its own hostname, origin pool, and
+`ansible-pilot` ownership label.
+
+## Running configuration
+
+This table lists the planned public names. The sandbox
+commands use separate hostnames and ownership labels.
+
+| Control | Generator selector | Planned hostname |
+| --- | --- | --- |
+| WAF | `https-waf` | `ansible-https-waf.f5-sales-demo.com` |
+| Passive API discovery | `https-api-discovery` | `ansible-https-api-discovery.f5-sales-demo.com` |
+| Load balancer rate limit | `https-rate-limit` | `ansible-https-rate-limit.f5-sales-demo.com` |
+| IP reputation | `https-ip-reputation` | `ansible-https-ip-reputation.f5-sales-demo.com` |
+| Malicious user detection | `https-malicious-user-detection` | `ansible-https-malicious-user-detection.f5-sales-demo.com` |
+
+## Prerequisites
+
+Complete the [managed HTTPS tutorial](/ansible/en/tutorials/managed-https/).
+Use a controlled origin and an F5 Distributed Cloud namespace entitled to
+the selected control. The WAF profile creates its own blocking firewall and
+requires permission to manage `app_firewalls` in the sandbox namespace.
+
+## Enable, disable, and restore
+
+Set `EXAMPLE` to a generator selector from the table and fill in a separate
+`sandbox-toggle.json` with the settings from the HTTPS tutorial.
+
+```sh
+python scripts/generate.py --example "$EXAMPLE" --input sandbox-toggle.json --output sandbox-toggle
+cd sandbox-toggle
+ansible-playbook -i inventory.yml apply.yml --check
+ansible-playbook -i inventory.yml apply.yml
+ansible-playbook -i inventory.yml verify.yml
+ansible-playbook -i inventory.yml apply.yml
+```
+
+The project begins with the selected control enabled. Expect two creates,
+or three for WAF. Verify checks the saved configuration, certificate, HTTP
+redirect, and origin response. Repeat apply should report `changed=0`.
+Set `xc_security_enabled` to `false` in `pilot-vars.json`. Preview should
+report one load balancer replacement. Apply, verify and repeat apply.
+Restore `true` and repeat those steps.
+
+Use an ordinary request to the controlled origin during each state.
+Record configuration readback and traffic separately. A successful request
+confirms availability through the changed listener. Discovery and
+detection features also need time and appropriate events to populate
+their respective inventory or analytics views.
+
+## Security controls in the API contract
+
+The fields below appear in `viewshttp_loadbalancerCreateSpecType` and
+`viewshttp_loadbalancerReplaceSpecType` from the
+[pinned v12.5.6 OpenAPI release](https://github.com/f5-sales-demo/api-specs-enriched/releases/tag/v12.5.6).
+Each row identifies the scope or prerequisite for qualifying behavior.
+
+| Control | Writable fields or choices | Dependency or observable behavior |
+| --- | --- | --- |
+| WAF | `app_firewall`, `disable_waf`, `waf_exclusion` | Firewall reference and permitted exception scope. The example owns a blocking firewall with default detection settings. Check its attachment and an ordinary 200 response. |
+| API discovery | `enable_api_discovery`, `disable_api_discovery` | API-capable plan and traffic with stable API routes. The profile uses passive defaults. API crawler and code scanning each need their own authorized source or endpoint. |
+| Rate limits | `rate_limit`, `api_rate_limit`, `disable_rate_limit` | Client identity and any policy or endpoint scope. The profile sets a load balancer-wide token bucket of 600 requests per minute. Check the saved scope and an under-limit response. |
+| IP reputation | `enable_ip_reputation`, `disable_ip_reputation` | Reputation feed and selected threat categories. The example selects `SPAM_SOURCES`. Test availability from an ordinary client. |
+| Malicious user detection | `enable_malicious_user_detection`, `disable_malicious_user_detection`, `single_lb_app`, `multi_lb_app` | Detection entitlement and application grouping. Confirm the setting and normal application traffic. Detection evidence also needs an appropriate event source. |
+| OpenAPI validation | `api_specification`, `disable_api_definition` | Versioned OpenAPI file, API definition and synthetic origin. See [API enforcement](/ansible/en/tutorials/https-api/). |
+| API protection and testing | `api_protection_rules`, `api_testing`, `disable_api_testing`, `graphql_rules` | Defined API operations and authorized endpoint, credential and integration scope for the selected feature. |
+| Bot defense | `bot_defense`, `bot_defense_advanced_protection`, `disable_bot_defense` | Bot Defense subscription and route integration. Advanced protection may need its own policy and client instrumentation. |
+| Bot protection | `bot_protection`, `disable_bot_protection` | Bot policy, protected routes, and applicable browser or mobile integration. |
+| Client-side defense | `client_side_defense`, `disable_client_side_defense` | Client-side defense subscription and a compatible browser page with integrated scripts. |
+| Challenges | `captcha_challenge`, `enable_challenge`, `js_challenge`, `no_challenge`, `policy_based_challenge` | Browser, challenge delivery configuration and any required policy reference. |
+| Request and content controls | `cors_policy`, `csrf_policy`, `jwt_validation`, `protected_cookies` | Application origins, cookie and method behavior, issuer and keys, or a protected cookie policy. Verify with synthetic inputs. |
+| Sensitive data controls | `data_guard_rules`, `default_sensitive_data_policy`, `sensitive_data_policy`, `sensitive_data_disclosure_rules` | Synthetic data samples and appropriate policy rules. Use privacy-safe values and controlled observability. |
+| Malware protection | `malware_protection_settings`, `disable_malware_protection` | Entitlement and an application that accepts the selected upload or download flow. |
+| L7 DDoS controls | `l7_ddos_protection`, `l7_ddos_action_block`, `l7_ddos_action_default`, `l7_ddos_action_js_challenge`, `ddos_mitigation_rules` | Protection mode, thresholds and entitlement. Ordinary requests verify availability through the selected configuration. |
+| Slow connection controls | `slow_ddos_mitigation`, `system_default_timeouts` | Connection limits and timeouts appropriate to the application. |
+| Client allow and block rules | `trusted_clients`, `blocked_clients` | An approved test client address and rule criteria. Keep the controller's access and normal application path available. |
+| Client IP and identity | `enable_trust_client_ip_headers`, `disable_trust_client_ip_headers`, `user_id_client_ip`, `user_identification` | An approved upstream proxy or user identity object. Forwarded headers must come from the expected proxy. |
+| Service policies | `active_service_policies`, `no_service_policies`, `service_policies_from_namespace` | Existing policy references or namespace defaults. Confirm effective rule order and origin availability. |
+| Threat Mesh | `enable_threat_mesh`, `disable_threat_mesh` | Threat Mesh entitlement and an integrated application scope. |
+| TLS listener | `https`, `https_auto_cert` | Custom or automatically managed certificate. Downstream mutual TLS additionally requires a client trust chain and an authorized test identity. |
+
+## Remove the sandbox resources
+
+```sh
+ansible-playbook -i inventory.yml teardown.yml --check
+ansible-playbook -i inventory.yml teardown.yml
+```
+
+Expect the load balancer to be removed before the origin pool. The WAF
+profile then removes its detached firewall. Confirm HTTP 404 for each
+exact resource name and absence of the sandbox's authoritative DNS records.
