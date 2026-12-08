@@ -1,0 +1,46 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Ansible widget fixture",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/httpbin/base64/eyJoZWFsdGgiOnRydWV9": {
+      "get": {
+        "operationId": "getHealth",
+        "responses": {
+          "200": {
+            "description": "Fixture is ready"
+          }
+        }
+      }
+    },
+    "/httpbin/post": {
+      "post": {
+        "operationId": "createSyntheticWidget",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["quantity"],
+                "properties": {
+                  "quantity": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Fixture received the request"
+          }
+        }
+      }
+    }
+  }
+}

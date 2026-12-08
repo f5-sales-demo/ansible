@@ -1,0 +1,32 @@
+---
+- name: Reconcile the versioned Swagger object on the controller
+  ansible.builtin.command:
+    argv:
+      - "{{ ansible_playbook_python }}"
+      - "{{ role_path }}/files/swagger.py"
+      - "{{ xc_swagger_action }}"
+      - "{{ xc_api_url }}"
+      - "{{ xc_namespace }}"
+      - "{{ xc_swagger_name }}"
+      - "{{ playbook_dir }}"
+  check_mode: false
+  register: xc_swagger
+  changed_when: false
+
+- name: Record the exact Swagger reference for API definitions
+  ansible.builtin.set_fact:
+    xc_swagger_result: "{{ xc_swagger.stdout | from_json }}"
+
+- name: Report Swagger storage operation
+  ansible.builtin.debug:
+    msg: "{{ xc_namespace }}/swagger/{{ xc_swagger_name }}: {{ xc_swagger_result.operation }}"
+  changed_when: >-
+    xc_swagger_result.changed
+    or (ansible_check_mode and xc_action in ['apply', 'teardown'] and xc_swagger_result.operation != 'none')
+
+- name: Require the versioned document during verification
+  ansible.builtin.assert:
+    that: xc_swagger_result.reference is defined
+    quiet: true
+    fail_msg: "The exact Swagger version could not be verified."
+  when: xc_action == 'verify'

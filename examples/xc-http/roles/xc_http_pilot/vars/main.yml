@@ -52,6 +52,36 @@ xc_lb_spec:
       priority: 1
   advertise_on_public_default_vip: {}
 xc_owner_label: ansible-pilot
+xc_api_definition_name: "ansible-{{ xc_run_id }}-api"
+xc_swagger_name: "ansible-{{ xc_run_id }}-swagger"
+xc_api_definition_ref:
+  name: "{{ xc_api_definition_name }}"
+  namespace: "{{ xc_namespace }}"
+xc_api_validation_enabled:
+  validation_all_spec_endpoints:
+    validation_mode:
+      validation_mode_active:
+        enforcement_block: {}
+        request_validation_properties: [PROPERTY_HTTP_BODY]
+      skip_response_validation: {}
+    fall_through_mode:
+      fall_through_mode_allow: {}
+xc_api_validation_disabled:
+  validation_disabled: {}
+xc_api_lb_spec: >-
+  {{ {'api_specification': {'api_definition': xc_api_definition_ref}
+       | combine(xc_api_validation_enabled if xc_api_validation == 'block' else xc_api_validation_disabled)}
+     if xc_api_validation is defined else {} }}
+xc_api_definition_resources:
+  - kind: api_definitions
+    name: "{{ xc_api_definition_name }}"
+    spec:
+      strict_schema_origin: {}
+      swagger_specs:
+        - "{{ (xc_swagger_result | default({})).reference | default(xc_api_url ~ '/api/object_store/namespaces/' ~ xc_namespace ~ '/stored_objects/swagger/' ~ xc_swagger_name ~ '/pending') }}"
+    choices:
+      - path: []
+        fields: [mixed_schema_origin, strict_schema_origin]
 xc_api_headers:
   Authorization: "APIToken {{ lookup('ansible.builtin.env', 'XCSH_API_TOKEN') }}"
   Accept: application/json
@@ -61,7 +91,7 @@ xc_delivery_resources:
     spec: "{{ xc_pool_spec | combine(xc_pool_healthcheck) }}"
   - kind: http_loadbalancers
     name: "{{ xc_lb_name }}"
-    spec: "{{ xc_lb_spec | combine({xc_listener_type: xc_listener_spec}) }}"
+    spec: "{{ xc_lb_spec | combine({xc_listener_type: xc_listener_spec}, xc_api_lb_spec) }}"
     choices:
       - path: []
         fields: [http, https, https_auto_cert]
@@ -69,4 +99,11 @@ xc_delivery_resources:
         fields: [port, port_ranges]
       - path: [https_auto_cert, tls_config]
         fields: [default_security, medium_security, low_security, custom_security]
-xc_resources: "{{ (xc_healthcheck_resources if xc_origin_health_path is defined else []) + xc_delivery_resources }}"
+      - path: []
+        fields: [api_specification, disable_api_definition]
+      - path: [api_specification]
+        fields: [validation_all_spec_endpoints, validation_custom_list, validation_disabled]
+xc_resources: >-
+  {{ (xc_api_definition_resources if xc_api_validation is defined else [])
+     + (xc_healthcheck_resources if xc_origin_health_path is defined else [])
+     + xc_delivery_resources }}
