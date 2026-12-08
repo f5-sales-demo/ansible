@@ -66,11 +66,12 @@
         validate_certs: true
         timeout: 10
       register: xc_traffic
-      retries: "{{ 60 if xc_public_scheme == 'https' else 24 }}"
+      retries: "{{ 180 if xc_public_scheme == 'https' else 24 }}"
       delay: 5
       until:
         - xc_traffic.status | default(-1) == 200
         - xc_traffic.content | default('') == xc_expected_body
+        - xc_public_scheme == 'http' or not xc_add_hsts or xc_traffic.strict_transport_security | default('') is search('max-age=[1-9][0-9]*')
       check_mode: false
       failed_when: false
       changed_when: false

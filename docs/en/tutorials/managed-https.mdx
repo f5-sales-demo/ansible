@@ -43,7 +43,9 @@ Preview should report two creates and leave both resources absent. Apply
 creates `ansible-<runId>-pool` and `ansible-<runId>-https`. Verify checks
 the configuration, waits for a trusted certificate for the hostname,
 compares the origin response, and checks that HTTP redirects to the same
-path over HTTPS. The final apply should report `changed=0`.
+path over HTTPS. Certificate issuance can take several minutes. Verify
+retries every five seconds for up to 180 attempts. The final apply
+should report `changed=0`.
 
 ## Check issuance and renewal
 
