@@ -16,6 +16,7 @@
       - xc_listener_type in ['http', 'https_auto_cert']
       - xc_listener_type == 'http' or xc_add_hsts is boolean
       - xc_listener_type == 'http' or xc_tls_policy in ['default_security', 'medium_security', 'low_security']
+      - xc_api_validation is undefined or (xc_listener_type == 'https_auto_cert' and xc_api_validation in ['block', 'disabled'])
       - xc_health_path is match('^/([a-zA-Z0-9._~/-])*\Z')
       - xc_origin_health_path is undefined or xc_origin_health_path is match('^/([a-zA-Z0-9._~/-])*\Z')
       - xc_expected_body is string and xc_expected_body | length > 0
@@ -47,12 +48,28 @@
     label: "{{ xc_resource.kind }}/{{ xc_resource.name }}"
   when: xc_action in ['apply', 'teardown']
 
+- name: Resolve the Swagger version before reconciling its consumers
+  ansible.builtin.include_tasks: swagger.yml
+  when:
+    - xc_api_validation is defined
+    - xc_action != 'teardown'
+  vars:
+    xc_swagger_action: "{{ 'apply' if xc_action == 'apply' and not ansible_check_mode else 'observe' }}"
+
 - name: Inspect or reconcile XC resources
   ansible.builtin.include_tasks: resource.yml
   loop: "{{ (xc_resources | reverse | list) if xc_action == 'teardown' else xc_resources }}"
   loop_control:
     loop_var: xc_resource
     label: "{{ xc_resource.kind }}/{{ xc_resource.name }}"
+
+- name: Tear down the exact Swagger version after its consumers
+  ansible.builtin.include_tasks: swagger.yml
+  when:
+    - xc_api_validation is defined
+    - xc_action == 'teardown'
+  vars:
+    xc_swagger_action: "{{ 'preview-delete' if ansible_check_mode else 'delete' }}"
 
 - name: Verify public DNS and the response through XC
   when: xc_action == 'verify'
@@ -92,3 +109,7 @@
     - name: Verify the HTTPS listener
       ansible.builtin.include_tasks: verify-https.yml
       when: xc_public_scheme == 'https'
+
+    - name: Verify OpenAPI request validation with the synthetic origin
+      ansible.builtin.include_tasks: verify-api.yml
+      when: xc_api_validation is defined

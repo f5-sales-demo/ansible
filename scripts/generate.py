@@ -132,6 +132,9 @@ def generate(inputs: object, output: Path, example: str = "http") -> Path:
     output.mkdir(mode=0o700)
     try:
         shutil.copytree(EXAMPLE, output, dirs_exist_ok=True)
+        if example == "https-api":
+            fixture = EXAMPLE.parent / "fixtures" / "widget-api"
+            shutil.copyfile(fixture / "openapi.json", output / "openapi.json")
         (output / "pilot-vars.json").write_text(
             json.dumps(variables, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )

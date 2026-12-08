@@ -1,0 +1,80 @@
+---
+title: Enforce an OpenAPI request schema
+description: Verify blocking request validation through a managed HTTPS load balancer.
+sidebar:
+  order: 4
+---
+
+This example uploads a synthetic widget schema to XC Swagger storage,
+points an API definition at the exact version, and attaches blocking
+request-body validation to a managed HTTPS load balancer.
+
+## Running configuration
+
+The planned public endpoint is `ansible-https-api.f5-sales-demo.com`.
+Run enforcement updates and teardown on a separate sandbox hostname.
+
+## Prerequisites
+
+Prepare the [HTTPS sandbox](/ansible/en/tutorials/managed-https/). The XC
+token needs access to Swagger files, API definitions, origin pools, and HTTP
+load balancers in the sandbox namespace.
+
+Start `examples/fixtures/widget-api/server.py` as a separate service on a
+controlled demo origin. Run it under a dedicated unprivileged account or
+container on an unused port. First verify the host's administrative route,
+listener binding, and XC reachability. The fixture serves synthetic JSON
+and accepts both widget request bodies so you can measure enforcement at XC.
+
+Use `/healthz` and `{"healthy":true}` as the verification path and response
+body when filling in a copy of `examples/xc-http.inputs.json`.
+
+## Preview and apply
+
+```sh
+python scripts/generate.py --example https-api --input sandbox-api.json --output sandbox-api
+cd sandbox-api
+ansible-playbook -i inventory.yml apply.yml --check
+ansible-playbook -i inventory.yml apply.yml
+ansible-playbook -i inventory.yml verify.yml
+ansible-playbook -i inventory.yml apply.yml
+```
+
+Preview should report four creates without writing. Apply uploads the
+generated project's `openapi.json`, records the exact version and digest
+in `.swagger-receipt.json`, and creates an API definition, origin pool, and
+load balancer. Repeat apply should reuse the version and report
+`changed=0`. Keep the private receipt with the project until teardown.
+
+## Check blocking enforcement
+
+Set `SANDBOX_HOST` to the disposable hostname and send two synthetic
+requests.
+
+```sh
+curl --silent --show-error --include --header 'Content-Type: application/json' \
+  --data '{"quantity":2}' "https://${SANDBOX_HOST}/widgets"
+curl --silent --show-error --include --header 'Content-Type: application/json' \
+  --data '{"quantity":"two"}' "https://${SANDBOX_HOST}/widgets"
+```
+
+Expect the integer request to return HTTP 200 with
+`X-Ansible-Fixture: widget-v1`. The schema declares `quantity` as an
+integer, so blocking mode should return HTTP 403 for the string request.
+Set `xc_api_validation` in `pilot-vars.json` to `disabled`, apply, and
+run `verify.yml`. Both requests should now reach the fixture and return
+HTTP 200. Restore `block`, apply, verify, and confirm repeat apply reports
+`changed=0`.
+
+## Remove the sandbox resources
+
+```sh
+ansible-playbook -i inventory.yml teardown.yml --check
+ansible-playbook -i inventory.yml teardown.yml
+```
+
+The playbook removes the load balancer, origin pool, and API definition
+before deleting the exact Swagger version. Verify HTTP 404 for the three
+configuration resources and the versioned storage URL in the receipt.
+Check authoritative DNS for absence of the sandbox hostname and the
+certificate challenge record.
