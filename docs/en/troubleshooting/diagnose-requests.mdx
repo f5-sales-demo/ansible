@@ -5,8 +5,8 @@ sidebar:
   order: 1
 ---
 
-From the [generated project](/ansible/en/quickstart/) on Ubuntu, confirm the tenant
-and selected namespace with a read-only inspection.
+From your project directory on the Ansible controller, check that the API
+token can access your tenant and namespace. [Project setup](/ansible/en/quickstart/#copy-and-preview)
 
 ```sh
 ansible-playbook -i inventory.yml inspect.yml
