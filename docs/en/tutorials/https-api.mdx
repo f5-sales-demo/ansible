@@ -42,18 +42,30 @@ isolated sandbox, the standalone [`server.py`](/ansible/_data/ansible-examples/w
 serves the same tutorial paths.
 
 Use `/httpbin/base64/eyJoZWFsdGgiOnRydWV9` and `{"health":true}` as
-the verification path and response body when filling in the input copy.
+the values of `xc_health_path` and `xc_expected_body` in `pilot-vars.json`.
 
 ## Preview and apply
 
-The [`https-api.json`](/ansible/_data/ansible-examples/https-api.json) profile selects blocking validation.
+From the checkout root, copy the starter, the
+[`https-api.json`](/ansible/_data/ansible-examples/https-api.json) profile,
+and the [`openapi.json`](/ansible/_data/ansible-examples/openapi.json) fixture
+into a fresh private project.
+
+```sh
+project="$(mktemp -d "${TMPDIR:-/tmp}/xc-api.XXXXXXXX")"
+cp -R examples/xc-http/. "$project/"
+cp examples/profiles/https-api.json "$project/profile.json"
+cp examples/fixtures/widget-api/openapi.json "$project/openapi.json"
+cd "$project"
+```
+
+Edit `pilot-vars.json` as described in the [quickstart](/ansible/en/quickstart/#copy-and-preview).
+The profile selects blocking validation.
 
 ```json file=../../_data/ansible-examples/https-api.json
 ```
 
 ```sh
-python scripts/generate.py --example https-api --input sandbox-api.json --output sandbox-api
-cd sandbox-api
 ansible-playbook -i inventory.yml apply.yml --check
 ansible-playbook -i inventory.yml apply.yml
 ansible-playbook -i inventory.yml verify.yml
@@ -61,13 +73,13 @@ ansible-playbook -i inventory.yml apply.yml
 ```
 
 Preview should report four creates without writing. Apply uploads the
-generated project's `openapi.json`, records the exact version and digest
+project's `openapi.json`, records the exact version and digest
 in `.swagger-receipt.json`, and creates an API definition, origin pool, and
 load balancer. Repeat apply should reuse the version and report
 `changed=0`. Keep the private receipt with the project until teardown.
 
-The generator copies [`openapi.json`](/ansible/_data/ansible-examples/openapi.json) into the project. It declares
-`POST /httpbin/post` and requires an integer `quantity`.
+The OpenAPI fixture declares `POST /httpbin/post` and requires an integer
+`quantity`.
 
 ```json file=../../_data/ansible-examples/openapi.json
 ```
@@ -87,7 +99,7 @@ curl --silent --show-error --include --header 'Content-Type: application/json' \
 Expect the integer request to return HTTP 200 with its value in
 `json.quantity`. The schema declares `quantity` as an
 integer, so blocking mode should return HTTP 403 for the string request.
-Set `xc_api_validation` in `pilot-vars.json` to `disabled`, apply, and
+Set `xc_api_validation` in `profile.json` to `disabled`, apply, and
 run `verify.yml`. Both requests should now reach the fixture and return
 HTTP 200. Restore `block`, apply, verify, and confirm repeat apply reports
 `changed=0`.
@@ -104,6 +116,58 @@ before deleting the exact Swagger version. Verify HTTP 404 for the three
 configuration resources and the versioned storage URL in the receipt.
 Check authoritative DNS for absence of the sandbox hostname and the
 certificate challenge record.
+
+## Recover an interrupted controller
+
+Apply and teardown take a private lock in the project directory. If a run
+reports that it cannot acquire `.swagger-lock`, wait for the controller
+using that project to exit. After an abrupt stop, check that all controller
+processes using the directory have exited and no new run can start while
+you recover. From the project directory, remove the stale lock and its
+temporary files, and inspect using the original receipt and document.
+
+```sh
+rm -f -- .swagger-lock .swagger-lock-*
+ansible-playbook -i inventory.yml inspect.yml
+```
+
+Apply can recover a pending receipt when storage contains one exact version
+with the expected document. If inspection reports a version, scope, or
+digest conflict, retain the receipt and use exact storage reads to investigate.
+If the pending upload has no version, establish the upload outcome before
+retrying. Teardown checks exact absence before clearing the receipt.
+
+## Swagger storage tasks
+
+[`swagger-lock.yml`](/ansible/_data/ansible-examples/swagger-lock.yml) holds the
+project lock through resource reconciliation. [`swagger.yml`](/ansible/_data/ansible-examples/swagger.yml)
+checks the receipt and selects an operation.
+
+```yaml file=../../_data/ansible-examples/swagger-lock.yml
+```
+
+```yaml file=../../_data/ansible-examples/swagger.yml
+```
+
+[`swagger-upload.yml`](/ansible/_data/ansible-examples/swagger-upload.yml)
+records intent before upload. [`swagger-versions.yml`](/ansible/_data/ansible-examples/swagger-versions.yml)
+lists the exact name, and [`swagger-readback.yml`](/ansible/_data/ansible-examples/swagger-readback.yml)
+confirms the stored identity and document.
+
+```yaml file=../../_data/ansible-examples/swagger-upload.yml
+```
+
+```yaml file=../../_data/ansible-examples/swagger-versions.yml
+```
+
+```yaml file=../../_data/ansible-examples/swagger-readback.yml
+```
+
+[`swagger-delete.yml`](/ansible/_data/ansible-examples/swagger-delete.yml)
+confirms the exact version and listing are absent before removing the receipt.
+
+```yaml file=../../_data/ansible-examples/swagger-delete.yml
+```
 
 ## Standalone Python origin fixture
 

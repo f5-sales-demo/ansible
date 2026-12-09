@@ -1,0 +1,26 @@
+---
+- name: Check ownership of all targets before writing
+  ansible.builtin.include_tasks: observe.yml
+  loop: "{{ xc_resources }}"
+  loop_control:
+    loop_var: xc_resource
+    label: "{{ xc_resource.kind }}/{{ xc_resource.name }}"
+  when: xc_action in ['apply', 'teardown']
+
+- name: Inspect Swagger storage before changing its consumers
+  ansible.builtin.include_tasks: swagger.yml
+  when: xc_api_validation is defined
+
+- name: Inspect or reconcile XC resources
+  ansible.builtin.include_tasks: resource.yml
+  loop: "{{ (xc_resources | reverse | list) if xc_action == 'teardown' else xc_resources }}"
+  loop_control:
+    loop_var: xc_resource
+    label: "{{ xc_resource.kind }}/{{ xc_resource.name }}"
+
+- name: Remove Swagger storage after its consumers
+  ansible.builtin.include_tasks: swagger-delete.yml
+  when:
+    - xc_api_validation is defined
+    - xc_action == 'teardown'
+    - not ansible_check_mode

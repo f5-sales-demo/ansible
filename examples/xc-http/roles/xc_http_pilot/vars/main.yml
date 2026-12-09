@@ -54,6 +54,11 @@ xc_lb_spec:
 xc_owner_label: ansible-pilot
 xc_api_definition_name: "ansible-{{ xc_run_id }}-api"
 xc_swagger_name: "ansible-{{ xc_run_id }}-swagger"
+xc_swagger_collection: "{{ xc_api_url }}/api/object_store/namespaces/{{ xc_namespace }}/stored_objects/swagger"
+xc_swagger_item: "{{ xc_swagger_collection }}/{{ xc_swagger_name }}"
+xc_swagger_version_pattern: '^(?![Ll][Aa][Tt][Ee][Ss][Tt]\Z)[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z'
+xc_swagger_receipt: "{{ playbook_dir }}/.swagger-receipt.json"
+xc_swagger_lock: "{{ playbook_dir }}/.swagger-lock"
 xc_api_definition_ref:
   name: "{{ xc_api_definition_name }}"
   namespace: "{{ xc_namespace }}"
@@ -78,7 +83,7 @@ xc_api_definition_resources:
     spec:
       strict_schema_origin: {}
       swagger_specs:
-        - "{{ (xc_swagger_result | default({})).reference | default(xc_api_url ~ '/api/object_store/namespaces/' ~ xc_namespace ~ '/stored_objects/swagger/' ~ xc_swagger_name ~ '/pending') }}"
+        - "{{ xc_swagger_item }}/{{ xc_swagger_version | default('pending', true) }}"
     choices:
       - path: []
         fields: [mixed_schema_origin, strict_schema_origin]
@@ -139,8 +144,11 @@ xc_security_settings:
 xc_lb_security_spec: >-
   {{ xc_security_settings[xc_security_control]['enabled' if xc_security_enabled else 'disabled']
      if xc_security_control is defined else {} }}
+xc_api_token: >-
+  {{ lookup('ansible.builtin.env', 'F5XC_API_TOKEN')
+     or lookup('ansible.builtin.env', 'XCSH_API_TOKEN') }}
 xc_api_headers:
-  Authorization: "APIToken {{ lookup('ansible.builtin.env', 'XCSH_API_TOKEN') }}"
+  Authorization: "APIToken {{ xc_api_token }}"
   Accept: application/json
 xc_delivery_resources:
   - kind: origin_pools

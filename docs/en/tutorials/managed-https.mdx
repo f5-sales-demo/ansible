@@ -37,17 +37,23 @@ issuance. Use a controlled HTTP origin with a known verification response.
 
 ## Preview and apply
 
-Copy `examples/xc-http.inputs.json` to `sandbox-https.json` and fill in
-the tenant origin, namespace, disposable run ID, hostname, origin address,
-port, verification path, and exact expected body. The generator applies
-[`https.json`](/ansible/_data/ansible-examples/https.json) to select the listener and TLS defaults.
+Create a fresh private project from the checkout root and copy the
+[`https.json`](/ansible/_data/ansible-examples/https.json) profile to select
+the listener and TLS defaults.
+
+```sh
+project="$(mktemp -d "${TMPDIR:-/tmp}/xc-https.XXXXXXXX")"
+cp -R examples/xc-http/. "$project/"
+cp examples/profiles/https.json "$project/profile.json"
+cd "$project"
+```
+
+Edit `pilot-vars.json` as described in the [quickstart](/ansible/en/quickstart/#copy-and-preview).
 
 ```json file=../../_data/ansible-examples/https.json
 ```
 
 ```sh
-python scripts/generate.py --example https --input sandbox-https.json --output sandbox-https
-cd sandbox-https
 ansible-playbook -i inventory.yml apply.yml --check
 ansible-playbook -i inventory.yml apply.yml
 ansible-playbook -i inventory.yml inspect.yml
@@ -56,7 +62,7 @@ ansible-playbook -i inventory.yml apply.yml
 ```
 
 Preview should report two creates and leave both resources absent. Apply
-creates `ansible-<runId>-pool` and `ansible-<runId>-https`. Verify checks
+creates `ansible-<run-id>-pool` and `ansible-<run-id>-https`. Verify checks
 the configuration, waits for a trusted certificate for the hostname,
 compares the origin response, and checks that HTTP redirects to the same
 path over HTTPS. Certificate issuance can take several minutes. Verify
@@ -65,7 +71,7 @@ should report `changed=0`.
 
 ## Check issuance and renewal
 
-Set `SANDBOX_HOST` to the hostname from your input file and
+Set `SANDBOX_HOST` to the hostname from `pilot-vars.json` and
 `SANDBOX_PATH` to the verification path, including the leading slash.
 Query every delegated nameserver for the zone. The following example uses
 the `f5-sales-demo.com` authorities and leaves the HTTP redirect unfollowed.
@@ -92,7 +98,7 @@ Repeat the TLS query to see the new expiry after XC rotates the certificate.
 
 ## Change HSTS and the TLS policy
 
-In `pilot-vars.json`, set `xc_add_hsts` to `true` and
+In `profile.json`, set `xc_add_hsts` to `true` and
 `xc_tls_policy` to `medium_security`. Preview should report one load
 balancer replacement. Apply, verify the resulting configuration and HSTS
 header, and apply again to check convergence. Restore `false` and

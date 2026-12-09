@@ -1,0 +1,28 @@
+---
+- name: Read the exact Swagger version
+  ansible.builtin.include_tasks: read.yml
+  vars:
+    xc_read_url: "{{ xc_swagger_item }}/{{ xc_swagger_version }}"
+    xc_target: "Swagger version for {{ xc_namespace }}/{{ xc_swagger_name }}"
+    xc_read_codes: [200]
+    xc_api_use_proxy: false
+
+- name: Confirm the stored Swagger version and document
+  vars:
+    xc_swagger_metadata: "{{ xc_read.json.metadata | default({}) }}"
+    xc_swagger_text: "{{ xc_read.json.string_value | default(none) }}"
+    xc_swagger_bytes: "{{ xc_read.json.bytes_value | default(none) }}"
+  ansible.builtin.assert:
+    that:
+      - xc_swagger_metadata is mapping
+      - xc_swagger_metadata.namespace | default(none) == xc_namespace
+      - xc_swagger_metadata.name | default(none) == xc_swagger_name
+      - xc_swagger_metadata.version | default(none) == xc_swagger_version
+      - xc_swagger_metadata.url | default(none) == xc_swagger_item ~ '/' ~ xc_swagger_version
+      - xc_read.json.presigned_url | default(none) is none
+      - (xc_swagger_text is string and xc_swagger_bytes is none) or (xc_swagger_bytes is string and xc_swagger_text is none)
+      - >-
+        (xc_swagger_text | hash('sha256') == xc_swagger_identity.sha256) if xc_swagger_text is string
+        else (xc_swagger_bytes == xc_swagger_document.content)
+    quiet: true
+    fail_msg: Swagger readback does not match the exact version or project document.

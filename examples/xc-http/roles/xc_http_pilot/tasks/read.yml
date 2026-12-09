@@ -7,6 +7,7 @@
     follow_redirects: none
     unredirected_headers: [Authorization]
     use_netrc: false
+    use_proxy: "{{ xc_api_use_proxy | default(true) }}"
     validate_certs: true
     timeout: 15
   check_mode: false

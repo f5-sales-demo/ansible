@@ -13,13 +13,13 @@ HTTPS listener. Each project uses its own hostname, origin pool, and
 
 Use a separate hostname and run ID for sandbox replacements.
 
-| Control | Generator selector | Verified public endpoint |
+| Control | Profile | Verified public endpoint |
 | --- | --- | --- |
-| WAF | `https-waf` | [ansible-https-waf.f5-sales-demo.com](https://ansible-https-waf.f5-sales-demo.com/httpbin/base64/eyJoZWFsdGgiOnRydWV9) |
-| Passive API discovery | `https-api-discovery` | [ansible-https-api-discovery.f5-sales-demo.com](https://ansible-https-api-discovery.f5-sales-demo.com/httpbin/base64/eyJoZWFsdGgiOnRydWV9) |
-| Load balancer rate limit | `https-rate-limit` | [ansible-https-rate-limit.f5-sales-demo.com](https://ansible-https-rate-limit.f5-sales-demo.com/httpbin/base64/eyJoZWFsdGgiOnRydWV9) |
-| IP reputation | `https-ip-reputation` | [ansible-https-ip-reputation.f5-sales-demo.com](https://ansible-https-ip-reputation.f5-sales-demo.com/httpbin/base64/eyJoZWFsdGgiOnRydWV9) |
-| Malicious user detection | `https-malicious-user-detection` | [ansible-https-malicious-user-detection.f5-sales-demo.com](https://ansible-https-malicious-user-detection.f5-sales-demo.com/httpbin/base64/eyJoZWFsdGgiOnRydWV9) |
+| WAF | [`https-waf.json`](/ansible/_data/ansible-examples/https-waf.json) | [ansible-https-waf.f5-sales-demo.com](https://ansible-https-waf.f5-sales-demo.com/httpbin/base64/eyJoZWFsdGgiOnRydWV9) |
+| Passive API discovery | [`https-api-discovery.json`](/ansible/_data/ansible-examples/https-api-discovery.json) | [ansible-https-api-discovery.f5-sales-demo.com](https://ansible-https-api-discovery.f5-sales-demo.com/httpbin/base64/eyJoZWFsdGgiOnRydWV9) |
+| Load balancer rate limit | [`https-rate-limit.json`](/ansible/_data/ansible-examples/https-rate-limit.json) | [ansible-https-rate-limit.f5-sales-demo.com](https://ansible-https-rate-limit.f5-sales-demo.com/httpbin/base64/eyJoZWFsdGgiOnRydWV9) |
+| IP reputation | [`https-ip-reputation.json`](/ansible/_data/ansible-examples/https-ip-reputation.json) | [ansible-https-ip-reputation.f5-sales-demo.com](https://ansible-https-ip-reputation.f5-sales-demo.com/httpbin/base64/eyJoZWFsdGgiOnRydWV9) |
+| Malicious user detection | [`https-malicious-user-detection.json`](/ansible/_data/ansible-examples/https-malicious-user-detection.json) | [ansible-https-malicious-user-detection.f5-sales-demo.com](https://ansible-https-malicious-user-detection.f5-sales-demo.com/httpbin/base64/eyJoZWFsdGgiOnRydWV9) |
 
 Each load balancer has an XC-managed certificate on port 443 and
 redirects HTTP to HTTPS. Each runs in the `ansible` namespace
@@ -27,9 +27,7 @@ with its own origin pool, public hostname, and run label. The WAF example
 also owns the blocking firewall referenced by its listener.
 
 The deployments were verified on 2026-12-08 with independent API
-and DNS reads, trusted HTTPS, and the normal HTTPBin response. Both
-controllers qualified enable, disable, restore, and teardown on
-disposable targets. The traffic checks cover ordinary application
+and DNS reads, trusted HTTPS, and the normal HTTPBin response. Disposable runs verified enable, disable, restore, and teardown. The traffic checks cover ordinary application
 requests. [Source profiles](https://github.com/f5-sales-demo/ansible/tree/0295c74ff0f4c0f5e66fcee0bacf63cbfde1f9f4/examples/profiles)
 
 ## Prerequisites
@@ -41,12 +39,19 @@ requires permission to manage `app_firewalls` in the sandbox namespace.
 
 ## Enable, disable, and restore
 
-Set `EXAMPLE` to a generator selector from the table and fill in a separate
-`sandbox-toggle.json` with the settings from the HTTPS tutorial.
+From the checkout root, copy the starter and one profile from the table
+into a fresh private project. This example selects WAF.
 
 ```sh
-python scripts/generate.py --example "$EXAMPLE" --input sandbox-toggle.json --output sandbox-toggle
-cd sandbox-toggle
+project="$(mktemp -d "${TMPDIR:-/tmp}/xc-security.XXXXXXXX")"
+cp -R examples/xc-http/. "$project/"
+cp examples/profiles/https-waf.json "$project/profile.json"
+cd "$project"
+```
+
+Edit `pilot-vars.json` as described in the [quickstart](/ansible/en/quickstart/#copy-and-preview).
+
+```sh
 ansible-playbook -i inventory.yml apply.yml --check
 ansible-playbook -i inventory.yml apply.yml
 ansible-playbook -i inventory.yml verify.yml
@@ -56,7 +61,7 @@ ansible-playbook -i inventory.yml apply.yml
 The project begins with the selected control enabled. Expect two creates,
 or three for WAF. Verify checks the saved configuration, certificate, HTTP
 redirect, and origin response. Repeat apply should report `changed=0`.
-Set `xc_security_enabled` to `false` in `pilot-vars.json`. Preview should
+Set `xc_security_enabled` to `false` in `profile.json`. Preview should
 report one load balancer replacement. Apply, verify and repeat apply.
 Restore `true` and repeat those steps.
 
@@ -103,6 +108,23 @@ dependencies for those exercises.
 | Service policies | `active_service_policies`, `no_service_policies`, `service_policies_from_namespace` | Existing policy references or namespace defaults. Confirm effective rule order and origin availability. |
 | Threat Mesh | `enable_threat_mesh`, `disable_threat_mesh` | Threat Mesh entitlement and an integrated application scope. |
 | TLS listener | `https`, `https_auto_cert` | Custom or automatically managed certificate. Downstream mutual TLS additionally requires a client trust chain and an authorized test identity. |
+
+## Profile source
+
+```json file=../../_data/ansible-examples/https-waf.json
+```
+
+```json file=../../_data/ansible-examples/https-api-discovery.json
+```
+
+```json file=../../_data/ansible-examples/https-rate-limit.json
+```
+
+```json file=../../_data/ansible-examples/https-ip-reputation.json
+```
+
+```json file=../../_data/ansible-examples/https-malicious-user-detection.json
+```
 
 ## Remove the sandbox resources
 

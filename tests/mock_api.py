@@ -1,8 +1,10 @@
-"""Exercise the generated projects with Ansible against a local HTTPS API."""
+"""Exercise the standalone playbooks against a local HTTPS XC API."""
 
 from __future__ import annotations
 
+import base64
 import copy
+import hashlib
 import json
 import os
 import re
@@ -14,12 +16,15 @@ import sys
 import tempfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from threading import Thread
+from threading import Event, Thread
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
-SAMPLE = ROOT / "examples" / "xc-http.inputs.json"
+EXAMPLES = ROOT / "examples"
+PROJECT = EXAMPLES / "xc-http"
+FIXTURE = EXAMPLES / "fixtures" / "widget-api" / "openapi.json"
+SAMPLE = EXAMPLES / "xc-http.inputs.json"
 NAMESPACE = "/api/config/namespaces/ansible-sandbox"
 POOL = f"{NAMESPACE}/origin_pools/ansible-sample-1-pool"
 LB = f"{NAMESPACE}/http_loadbalancers/ansible-sample-1-http"
@@ -28,7 +33,27 @@ HEALTH = f"{NAMESPACE}/healthchecks/ansible-sample-1-health"
 POOL_COLLECTION = POOL.rsplit("/", 1)[0]
 LB_COLLECTION = LB.rsplit("/", 1)[0]
 HEALTH_COLLECTION = HEALTH.rsplit("/", 1)[0]
+API_DEFINITION_COLLECTION = f"{NAMESPACE}/api_definitions"
+API_DEFINITION = f"{API_DEFINITION_COLLECTION}/ansible-sample-1-api"
+WAF_COLLECTION = f"{NAMESPACE}/app_firewalls"
+WAF = f"{WAF_COLLECTION}/ansible-sample-1-waf"
+SWAGGER_COLLECTION = (
+    "/api/object_store/namespaces/ansible-sandbox/stored_objects/swagger"
+)
+SWAGGER_NAME = "ansible-sample-1-swagger"
+SWAGGER = f"{SWAGGER_COLLECTION}/{SWAGGER_NAME}"
+VERSION = "2026-12-09.fixture_v1"
+EXACT_SWAGGER = f"{SWAGGER}/{VERSION}"
 TOKEN = secrets.token_urlsafe(32)
+FALLBACK = "wrong-legacy-fixture"
+SECURITY = {
+    "https-waf": "app_firewall",
+    "https-api-discovery": "enable_api_discovery",
+    "https-rate-limit": "rate_limit",
+    "https-ip-reputation": "enable_ip_reputation",
+    "https-malicious-user-detection": "enable_malicious_user_detection",
+}
+PLAYBOOKS = ("inspect", "apply", "verify", "teardown")
 
 
 class XCServer(ThreadingHTTPServer):
@@ -42,6 +67,14 @@ class XCServer(ThreadingHTTPServer):
         self.revision = 0
         self.stale = False
         self.missing_form = False
+        self.swagger: dict[str, dict[str, Any]] = {}
+        self.pause_upload = False
+        self.upload_received = Event()
+        self.resume_upload = Event()
+
+    @property
+    def origin(self) -> str:
+        return f"https://127.0.0.1:{self.server_port}"
 
 
 class XCHandler(BaseHTTPRequestHandler):
@@ -71,16 +104,59 @@ class XCHandler(BaseHTTPRequestHandler):
         error = api.errors.pop((method, path), None)
         if error and not error[1]:
             self.respond(error[0], {"message": TOKEN})
+        elif path.startswith(SWAGGER_COLLECTION):
+            self.handle_storage(method, path, parse_qs(url.query), error)
         elif method == "GET":
             self.read_object(path, parse_qs(url.query).get("response_format") == ["2"])
         elif method == "DELETE":
-            dependents = {POOL: (LB, HTTPS_LB), HEALTH: (POOL,)}
+            dependents = {
+                POOL: (LB, HTTPS_LB),
+                HEALTH: (POOL,),
+                API_DEFINITION: (HTTPS_LB,),
+                WAF: (HTTPS_LB,),
+            }
             if any(target in api.objects for target in dependents.get(path, ())):
                 self.respond(409)
             else:
                 self.respond(200 if api.objects.pop(path, None) else 404)
         else:
             self.write_object(path, error)
+
+    def handle_storage(self, method, path, query, error) -> None:
+        api = self.server
+        if method == "GET" and path == SWAGGER_COLLECTION:
+            assert query == {
+                "name": [SWAGGER_NAME],
+                "query_type": ["EXACT_MATCH"],
+                "latest_version_only": ["false"],
+            }
+            versions = [{"version": version} for version in api.swagger]
+            items = [{"name": f"ansible-sandbox/{SWAGGER_NAME}", "versions": versions}]
+            self.respond(200, {"items": items if versions else []})
+        elif method == "PUT" and path == SWAGGER:
+            request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            assert request["namespace"] == "ansible-sandbox"
+            assert request["name"] == SWAGGER_NAME
+            assert request["object_type"] == "swagger"
+            assert request["content_format"] == "json"
+            api.swagger[VERSION] = storage_record(api, request["string_value"])
+            if api.pause_upload:
+                api.upload_received.set()
+                assert api.resume_upload.wait(45), (
+                    "Timed out awaiting the competing run"
+                )
+            self.respond(error[0] if error else 200)
+        elif method == "GET" and path.startswith(f"{SWAGGER}/"):
+            record = api.swagger.get(path.rsplit("/", 1)[-1])
+            self.respond(200 if record else 404, record)
+        elif method == "DELETE" and path == EXACT_SWAGGER:
+            if API_DEFINITION in api.objects:
+                self.respond(409)
+            else:
+                deleted = api.swagger.pop(VERSION, None)
+                self.respond(error[0] if error else 200 if deleted else 404)
+        else:
+            self.respond(404)
 
     def read_object(self, path: str, want_form: bool) -> None:
         api = self.server
@@ -137,6 +213,21 @@ class XCHandler(BaseHTTPRequestHandler):
         ):
             self.respond(409)
             return
+        if path == API_DEFINITION and (
+            request["spec"]["swagger_specs"] != [api.origin + EXACT_SWAGGER]
+            or VERSION not in api.swagger
+        ):
+            self.respond(409)
+            return
+        if path == HTTPS_LB and (
+            (
+                "api_specification" in request["spec"]
+                and API_DEFINITION not in api.objects
+            )
+            or ("app_firewall" in request["spec"] and WAF not in api.objects)
+        ):
+            self.respond(409)
+            return
         api.revision += 1
         request["resource_version"] = str(api.revision)
         api.objects[path] = request
@@ -169,14 +260,26 @@ def tool_path(name: str) -> str:
     return path
 
 
+def storage_record(api: XCServer, text: str) -> dict:
+    return {
+        "metadata": {
+            "namespace": "ansible-sandbox",
+            "name": SWAGGER_NAME,
+            "version": VERSION,
+            "url": api.origin + EXACT_SWAGGER,
+        },
+        "string_value": text,
+    }
+
+
 class PlaybookRunner:
-    """Generate a project and assert its effect on the mock API."""
+    """Run the documented entry points and assert their effect on the mock API."""
 
     def __init__(self, scratch: Path, certificate: Path, server: XCServer):
         self.scratch = scratch
         self.server = server
         inputs = json.loads(SAMPLE.read_text(encoding="utf-8"))
-        inputs["apiUrl"] = f"https://127.0.0.1:{server.server_port}"
+        inputs["apiUrl"] = server.origin
         self.inputs = scratch / "inputs.json"
         self.inputs.write_text(json.dumps(inputs), encoding="utf-8")
         config = scratch / "ansible.cfg"
@@ -184,16 +287,38 @@ class PlaybookRunner:
         self.env = {
             **os.environ,
             "SSL_CERT_FILE": str(certificate),
-            "XCSH_API_TOKEN": TOKEN,
+            "F5XC_API_TOKEN": TOKEN,
             "ANSIBLE_CONFIG": str(config),
             "ANSIBLE_NOCOLOR": "1",
         }
+        self.env.pop("XCSH_API_TOKEN", None)
         self.ansible = tool_path("ansible-playbook")
         self.project = scratch / "pilot"
         self.params: dict[str, Any] = {}
 
-    def generate(self, example: str | None = None) -> None:
-        self.project = self.scratch / (example or "pilot")
+    def prepare(self, example: str = "http") -> None:
+        self.project = self.scratch / example
+        self.project.mkdir(mode=0o700)
+        shutil.copytree(PROJECT, self.project, dirs_exist_ok=True)
+        self.params = json.loads(
+            (self.project / "pilot-vars.json").read_text(encoding="utf-8")
+        )
+        self.edit_site(xc_api_url=self.server.origin)
+        if example != "http":
+            shutil.copyfile(
+                EXAMPLES / "profiles" / f"{example}.json", self.project / "profile.json"
+            )
+        if example == "https-api":
+            shutil.copyfile(FIXTURE, self.project / "openapi.json")
+
+    def edit_site(self, **values: Any) -> None:
+        self.params.update(values)
+        (self.project / "pilot-vars.json").write_text(
+            json.dumps(self.params), encoding="utf-8"
+        )
+
+    def generate_legacy(self) -> None:
+        self.project = self.scratch / "legacy"
         # All executable arguments belong to this test or its private fixture.
         subprocess.run(  # noqa: S603
             [
@@ -203,7 +328,8 @@ class PlaybookRunner:
                 str(self.inputs),
                 "--output",
                 str(self.project),
-                *(["--example", example] if example else []),
+                "--example",
+                "https-api",
             ],
             check=True,
             capture_output=True,
@@ -212,20 +338,11 @@ class PlaybookRunner:
         self.params = json.loads(
             (self.project / "pilot-vars.json").read_text(encoding="utf-8")
         )
+        assert self.params["xc_api_validation"] == "block"
+        assert (self.project / "openapi.json").read_bytes() == FIXTURE.read_bytes()
 
-    def __call__(
-        self,
-        playbook: str,
-        *flags: str,
-        changed: int | None = None,
-        error: str | None = None,
-        writes: tuple[tuple[str, str], ...] = (),
-    ) -> None:
-        (self.project / "pilot-vars.json").write_text(
-            json.dumps(self.params), encoding="utf-8"
-        )
-        self.server.calls.clear()
-        # This executes only the generated test playbooks.
+    def invoke(self, playbook: str, *flags: str) -> tuple[int, str]:
+        # This executes only the copied fixture playbooks.
         result = subprocess.run(  # noqa: S603
             [self.ansible, "-i", "inventory.yml", f"{playbook}.yml", *flags],
             cwd=self.project,
@@ -237,7 +354,32 @@ class PlaybookRunner:
         )
         output = result.stdout + result.stderr
         assert TOKEN not in output
-        assert (result.returncode == 0) == (error is None), output
+        assert FALLBACK not in output
+        return result.returncode, output
+
+    def preview(self, playbook: str, changed: int) -> None:
+        before = self.project_files()
+        self(playbook, "--check", changed=changed)
+        assert self.project_files() == before
+
+    def project_files(self) -> dict:
+        return {
+            path: path.read_bytes()
+            for path in self.project.rglob("*")
+            if path.is_file()
+        }
+
+    def __call__(
+        self,
+        playbook: str,
+        *flags: str,
+        changed: int | None = None,
+        error: str | None = None,
+        writes: tuple[tuple[str, str], ...] = (),
+    ) -> None:
+        self.server.calls.clear()
+        status, output = self.invoke(playbook, *flags)
+        assert (status == 0) == (error is None), output
         if error:
             assert error in output, output
         if changed is not None:
@@ -247,9 +389,10 @@ class PlaybookRunner:
 
 
 def http_campaign(run: PlaybookRunner, server: XCServer) -> None:
-    run.generate()
-    run("apply", "--syntax-check")
-    run("apply", "--check", changed=2)
+    run.prepare()
+    for playbook in PLAYBOOKS:
+        run(playbook, "--syntax-check")
+    run.preview("apply", changed=2)
     run("inspect", changed=0)
 
     # The first POST succeeds server-side and its acknowledgment is lost.
@@ -257,12 +400,12 @@ def http_campaign(run: PlaybookRunner, server: XCServer) -> None:
     run("apply", changed=2, writes=(("POST", POOL_COLLECTION), ("POST", LB_COLLECTION)))
     run("apply", changed=0)
 
-    run.params["xc_route_weight"] = 2
+    run.edit_site(xc_route_weight=2)
     run("apply", "--check", changed=1)
     run("apply", changed=1, writes=(("PUT", LB),))
     run("apply", changed=0)
 
-    run.params["xc_origin_port"] = 8080
+    run.edit_site(xc_origin_port=8080)
     server.objects[POOL]["spec"]["other_api_field"] = "preserve"
     server.objects[POOL]["metadata"]["description"] = "preserve"
     server.missing_form = True
@@ -301,8 +444,8 @@ def http_campaign(run: PlaybookRunner, server: XCServer) -> None:
 
 
 def https_campaign(run: PlaybookRunner, server: XCServer) -> None:
-    run.generate("https")
-    run("apply", "--check", changed=2)
+    run.prepare("https")
+    run.preview("apply", changed=2)
     run("apply", changed=2, writes=(("POST", POOL_COLLECTION), ("POST", LB_COLLECTION)))
     run("inspect", changed=0)
     run("apply", changed=0)
@@ -313,7 +456,13 @@ def https_campaign(run: PlaybookRunner, server: XCServer) -> None:
     https["server_name"] = "preserve"
     server.objects[HTTPS_LB]["spec"]["http"] = {"port": 80}
     https["port_ranges"] = "443"
-    run.params.update(xc_tls_policy="medium_security", xc_add_hsts=True)
+    profile = run.project / "profile.json"
+    advanced_tls = {
+        "xc_listener": "https_auto_cert",
+        "xc_tls_policy": "medium_security",
+        "xc_add_hsts": True,
+    }
+    profile.write_text(json.dumps(advanced_tls), encoding="utf-8")
     run("apply", "--check", changed=1)
     server.errors["PUT", HTTPS_LB] = (503, True)
     run("apply", changed=1, writes=(("PUT", HTTPS_LB),))
@@ -327,7 +476,7 @@ def https_campaign(run: PlaybookRunner, server: XCServer) -> None:
         "server_name": "preserve",
     }
     run("apply", changed=0)
-    run.params.update(xc_tls_policy="default_security", xc_add_hsts=False)
+    shutil.copyfile(EXAMPLES / "profiles" / "https.json", profile)
     server.stale = True
     run("apply", error="stale resource_version", writes=(("PUT", HTTPS_LB),))
     run("apply", changed=1, writes=(("PUT", HTTPS_LB),))
@@ -336,8 +485,8 @@ def https_campaign(run: PlaybookRunner, server: XCServer) -> None:
 
 
 def health_campaign(run: PlaybookRunner, server: XCServer) -> None:
-    run.generate("https-health")
-    run("apply", "--check", changed=3)
+    run.prepare("https-health")
+    run.preview("apply", changed=3)
     run(
         "apply",
         changed=3,
@@ -351,7 +500,10 @@ def health_campaign(run: PlaybookRunner, server: XCServer) -> None:
     assert server.objects[POOL]["spec"]["healthcheck"] == [
         {"name": "ansible-sample-1-health", "namespace": "ansible-sandbox"}
     ]
-    run.params["xc_origin_health_path"] = "/httpbin/status/404"
+    profile = run.project / "profile.json"
+    options = json.loads(profile.read_text(encoding="utf-8"))
+    options["xc_origin_health_path"] = "/httpbin/status/404"
+    profile.write_text(json.dumps(options), encoding="utf-8")
     server.objects[HEALTH]["metadata"]["labels"]["ansible-pilot"] = "another-owner"
     run("apply", error="unexpected identity or ownership")
     server.objects[HEALTH]["metadata"]["labels"]["ansible-pilot"] = "sample-1"
@@ -361,7 +513,7 @@ def health_campaign(run: PlaybookRunner, server: XCServer) -> None:
         server.objects[HEALTH]["spec"]["http_health_check"]["path"]
         == "/httpbin/status/404"
     )
-    run.params["xc_origin_health_path"] = "/httpbin/status/200"
+    shutil.copyfile(EXAMPLES / "profiles" / "https-health.json", profile)
     run("apply", changed=1, writes=(("PUT", HEALTH),))
     run("apply", changed=0)
     run(
@@ -370,6 +522,150 @@ def health_campaign(run: PlaybookRunner, server: XCServer) -> None:
         writes=(("DELETE", HTTPS_LB), ("DELETE", POOL), ("DELETE", HEALTH)),
     )
     assert not server.objects
+
+
+def security_campaign(run: PlaybookRunner, server: XCServer) -> None:
+    for example, field in SECURITY.items():
+        run.prepare(example)
+        extra_create = (("POST", WAF_COLLECTION),) if example == "https-waf" else ()
+        extra_delete = (("DELETE", WAF),) if example == "https-waf" else ()
+        count = 2 + len(extra_create)
+        run.preview("apply", changed=count)
+        run(
+            "apply",
+            changed=count,
+            writes=(*extra_create, ("POST", POOL_COLLECTION), ("POST", LB_COLLECTION)),
+        )
+        assert field in server.objects[HTTPS_LB]["spec"]
+        run("apply", changed=0)
+        run.preview("teardown", changed=count)
+        run(
+            "teardown",
+            changed=count,
+            writes=(("DELETE", HTTPS_LB), ("DELETE", POOL), *extra_delete),
+        )
+        assert not server.objects
+
+
+def swagger_campaign(run: PlaybookRunner, server: XCServer) -> None:
+    run.prepare("https-api")
+    run("inspect", changed=0)
+    run.preview("apply", changed=4)
+    receipt = run.project / ".swagger-receipt.json"
+    lock = run.project / ".swagger-lock"
+    doc = (run.project / "openapi.json").read_bytes()
+    record = {
+        "origin": server.origin,
+        "namespace": "ansible-sandbox",
+        "name": SWAGGER_NAME,
+        "sha256": hashlib.sha256(doc).hexdigest(),
+        "version": VERSION,
+    }
+
+    receipt.write_text("{broken", encoding="utf-8")
+    receipt.chmod(0o600)
+    run("apply", error="Invalid Swagger receipt")
+    receipt.unlink()
+    server.swagger[VERSION] = storage_record(server, doc.decode())
+    run("apply", error="Swagger version conflict")
+    run("teardown", error="Swagger version conflict")
+    server.swagger.clear()
+
+    # Use the wrong token as the legacy value so this run proves precedence.
+    run.env["XCSH_API_TOKEN"] = FALLBACK
+    swagger_create = (
+        ("PUT", SWAGGER),
+        ("POST", API_DEFINITION_COLLECTION),
+        ("POST", POOL_COLLECTION),
+        ("POST", LB_COLLECTION),
+    )
+    server.errors["PUT", SWAGGER] = (503, True)
+    server.pause_upload = True
+    contender_rejected = Event()
+    competing = Thread(
+        target=check_competing_run,
+        args=(run, server, lock, receipt, contender_rejected),
+    )
+    competing.start()
+    try:
+        run("apply", changed=4, writes=swagger_create)
+    finally:
+        server.resume_upload.set()
+        competing.join(timeout=60)
+        server.pause_upload = False
+    assert not competing.is_alive()
+    assert contender_rejected.is_set()
+    run.env.pop("XCSH_API_TOKEN")
+    assert json.loads(receipt.read_text(encoding="utf-8")) == record
+    assert receipt.stat().st_mode & 0o777 == 0o600
+    assert not list(run.project.glob(".swagger-lock*"))
+
+    # The version may be returned as bytes. A pending receipt must recover it
+    # without uploading again, including the exact original whitespace.
+    stored = server.swagger[VERSION]
+    del stored["string_value"]
+    stored["bytes_value"] = base64.b64encode(doc).decode()
+    receipt.write_text(json.dumps({**record, "version": None}), encoding="utf-8")
+    run("apply", changed=0)
+    assert json.loads(receipt.read_text(encoding="utf-8")) == record
+    run("apply", changed=0)
+    run.preview("teardown", changed=4)
+
+    receipt.write_text(
+        json.dumps({**record, "version": "other-version"}), encoding="utf-8"
+    )
+    run("teardown", error="Swagger version conflict")
+    receipt.write_text(json.dumps(record), encoding="utf-8")
+    stored["bytes_value"] = base64.b64encode(b"different content").decode()
+    run("apply", error="Swagger readback does not match")
+    run("teardown", error="Swagger readback does not match")
+    stored["bytes_value"] = base64.b64encode(doc).decode()
+    server.swagger["foreign"] = stored
+    run("teardown", error="Swagger version conflict")
+    del server.swagger["foreign"]
+
+    # A rejected deletion retains the receipt; a lost reply on a successful
+    # deletion is resolved by exact GET and an empty listing.
+    deletes = (
+        ("DELETE", HTTPS_LB),
+        ("DELETE", POOL),
+        ("DELETE", API_DEFINITION),
+        ("DELETE", EXACT_SWAGGER),
+    )
+    server.errors["DELETE", EXACT_SWAGGER] = (403, False)
+    run("teardown", error="GET deleted Swagger version", writes=deletes)
+    assert receipt.exists()
+    server.errors["DELETE", EXACT_SWAGGER] = (503, True)
+    run("teardown", changed=1, writes=(("DELETE", EXACT_SWAGGER),))
+    assert not receipt.exists()
+    assert not list(run.project.glob(".swagger-lock*"))
+    assert not server.swagger
+    assert not server.objects
+    run("teardown", changed=0)
+
+
+def check_competing_run(
+    run: PlaybookRunner, server: XCServer, lock: Path, receipt: Path, rejected: Event
+) -> None:
+    try:
+        assert server.upload_received.wait(45)
+        identity = lock.stat().st_ino
+        assert json.loads(receipt.read_text(encoding="utf-8"))["version"] is None
+        status, output = run.invoke("teardown")
+        assert status != 0, output
+        assert "Could not acquire .swagger-lock" in output, output
+        assert lock.stat().st_ino == identity
+        rejected.set()
+    finally:
+        server.resume_upload.set()
+
+
+def legacy_campaign(run: PlaybookRunner) -> None:
+    run.generate_legacy()
+    run.env.update(F5XC_API_TOKEN="", XCSH_API_TOKEN=TOKEN)
+    run.preview("apply", changed=4)
+    run.env["F5XC_API_TOKEN"] = TOKEN
+    run.env.pop("XCSH_API_TOKEN")
 
 
 def campaign(scratch: Path) -> None:
@@ -409,6 +705,9 @@ def campaign(scratch: Path) -> None:
             http_campaign(runner, server)
             https_campaign(runner, server)
             health_campaign(runner, server)
+            security_campaign(runner, server)
+            swagger_campaign(runner, server)
+            legacy_campaign(runner)
         finally:
             server.shutdown()
             thread.join()

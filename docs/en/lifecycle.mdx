@@ -39,9 +39,6 @@ Set `xc_route_weight` to `2` in `pilot-vars.json`. Run
 planned replacement. Apply, verify, and apply again to check convergence.
 The single pool continues to receive all traffic.
 
-Use separate run IDs and hostnames to compare direct Ansible and xcsh.
-[xcsh commands and tools](/ansible/en/reference/xcsh/)
-
 ## Remove the resources
 
 Run teardown even after a partial apply. It removes the load balancer first,
@@ -55,8 +52,8 @@ ansible-playbook -i inventory.yml inspect.yml
 
 Inspection should report both resources absent. Independently query the
 tenant API for both exact names in the namespace.
-Expect HTTP 404 for `ansible-<runId>-http` under `http_loadbalancers` and
-`ansible-<runId>-pool` under `origin_pools`. Query an authoritative name
+Expect HTTP 404 for `ansible-<run-id>-http` under `http_loadbalancers` and
+`ansible-<run-id>-pool` under `origin_pools`. Query an authoritative name
 server for the pilot hostname and confirm that the record has been removed.
 
 [`teardown.yml`](/ansible/_data/ansible-examples/teardown.yml) selects the removal action.
@@ -66,8 +63,9 @@ server for the pilot hostname and confirm that the record has been removed.
 
 ## How updates work
 
-Each entry point imports [`lifecycle.yml`](/ansible/_data/ansible-examples/lifecycle.yml), which loads the generated
-variables and runs the same role.
+Each entry point imports [`lifecycle.yml`](/ansible/_data/ansible-examples/lifecycle.yml), which loads
+`pilot-vars.json` followed by `profile.json` and runs the same role. Keep the
+project configuration through teardown so the playbooks use the same resource names.
 
 ```yaml file=../_data/ansible-examples/lifecycle.yml
 ```

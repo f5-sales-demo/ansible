@@ -1,5 +1,6 @@
 # Canonical examples published alongside the Ansible guides.
-examples/xc-http.inputs.json -> ansible-examples/xc-http.inputs.json
+examples/xc-http/pilot-vars.json -> ansible-examples/pilot-vars.json
+examples/xc-http/profile.json -> ansible-examples/profile.json
 examples/xc-http/inventory.yml -> ansible-examples/inventory.yml
 examples/xc-http/inspect.yml -> ansible-examples/inspect.yml
 examples/xc-http/apply.yml -> ansible-examples/apply.yml
@@ -11,3 +12,14 @@ examples/profiles/https-health.json -> ansible-examples/https-health.json
 examples/profiles/https-api.json -> ansible-examples/https-api.json
 examples/fixtures/widget-api/openapi.json -> ansible-examples/openapi.json
 examples/fixtures/widget-api/server.py -> ansible-examples/widget-server.py
+examples/profiles/https-api-discovery.json -> ansible-examples/https-api-discovery.json
+examples/profiles/https-ip-reputation.json -> ansible-examples/https-ip-reputation.json
+examples/profiles/https-malicious-user-detection.json -> ansible-examples/https-malicious-user-detection.json
+examples/profiles/https-rate-limit.json -> ansible-examples/https-rate-limit.json
+examples/profiles/https-waf.json -> ansible-examples/https-waf.json
+examples/xc-http/roles/xc_http_pilot/tasks/swagger-delete.yml -> ansible-examples/swagger-delete.yml
+examples/xc-http/roles/xc_http_pilot/tasks/swagger-lock.yml -> ansible-examples/swagger-lock.yml
+examples/xc-http/roles/xc_http_pilot/tasks/swagger-readback.yml -> ansible-examples/swagger-readback.yml
+examples/xc-http/roles/xc_http_pilot/tasks/swagger-upload.yml -> ansible-examples/swagger-upload.yml
+examples/xc-http/roles/xc_http_pilot/tasks/swagger-versions.yml -> ansible-examples/swagger-versions.yml
+examples/xc-http/roles/xc_http_pilot/tasks/swagger.yml -> ansible-examples/swagger.yml
