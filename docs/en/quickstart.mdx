@@ -1,5 +1,5 @@
 ---
-title: Generate and preview a project
+title: Set up and preview a project
 description: Set up the Ubuntu controller, supply sandbox inputs, and preview changes.
 sidebar:
   order: 1
@@ -14,7 +14,7 @@ tutorial.
 Use Ubuntu with Python 3.12 and an authorized F5 Distributed Cloud
 sandbox namespace. Choose a fresh hostname in a DNS zone managed by the tenant
 and available to the namespace. Supply an externally reachable HTTP demo
-origin that you control and the exact HTTP 200 response body for its health
+origin that you control and the exact HTTP 200 response body for its verification
 path.
 
 :::caution
@@ -29,50 +29,64 @@ cd ansible
 python3.12 -m venv .venv
 . .venv/bin/activate
 python -m pip install -r requirements.txt
-cp examples/xc-http.inputs.json .env.ansible-inputs.json
 ```
 
-The sample input [`xc-http.inputs.json`](/ansible/_data/ansible-examples/xc-http.inputs.json) contains placeholder values.
-
-```json file=../_data/ansible-examples/xc-http.inputs.json
-```
-
-Edit `.env.ansible-inputs.json`. Set `apiUrl` to the tenant HTTPS origin, `namespace` to
-the existing namespace, and `runId` to a unique lowercase ID. Set `hostname`
-to the fresh public hostname, and set `origin`, `originPort`, `healthPath`,
-and `expectedBody` to match your demo origin.
-
-Load `XCSH_API_TOKEN` into the controller environment through your approved
-credential loader. Keep the token out of the input, inventory, playbooks,
-and command arguments. Run `test -n "${XCSH_API_TOKEN:-}"` to check that it is
-set without printing it.
-
-## Generate and preview
+Export `F5XC_API_TOKEN` in the controller environment using your approved
+credential loader. Keep the token out of project files and command arguments.
+Check that the exported value is available without printing it.
 
 ```sh
-mkdir -p .artifacts
-python scripts/generate.py --input .env.ansible-inputs.json --output .artifacts/xc-http
-cd .artifacts/xc-http
+sh -c 'test -n "${F5XC_API_TOKEN:-}"'
+```
+
+<a id="generate-and-preview"></a>
+
+## Copy and preview
+
+From the checkout root, create a fresh private project. Use a different
+directory for each tutorial.
+
+```sh
+project="$(mktemp -d "${TMPDIR:-/tmp}/xc-http.XXXXXXXX")"
+cp -R examples/xc-http/. "$project/"
+cd "$project"
+```
+
+Keep the project directory through teardown. Edit [`pilot-vars.json`](/ansible/_data/ansible-examples/pilot-vars.json)
+with the tenant HTTPS origin without a trailing slash, existing namespace,
+unique lowercase run ID, public hostname, and controlled origin address and
+port. Set `xc_health_path` to the public verification path and
+`xc_expected_body` to its exact response body.
+
+```json file=../_data/ansible-examples/pilot-vars.json
+```
+
+The bundled [`profile.json`](/ansible/_data/ansible-examples/profile.json) is empty for HTTP.
+The HTTPS tutorials show which profile to copy into the project.
+
+```json file=../_data/ansible-examples/profile.json
+```
+
+```sh
 ansible-playbook -i inventory.yml apply.yml --syntax-check
 ansible-playbook -i inventory.yml inspect.yml
 ansible-playbook -i inventory.yml apply.yml --check
 ```
 
-The generator creates a fresh project under the existing parent directory.
 Inspection confirms namespace visibility and reads the exact load balancer
 and origin pool names. It reports `changed=0`. A new run ID should show
-both objects absent and two planned creates. For existing objects, check
-the planned operations before applying.
+both objects absent and two planned creates. Check the planned operations
+before applying. Run the same `ansible-playbook` commands from the private
+project directory when using a coding assistant.
 
-The generated [`inventory.yml`](/ansible/_data/ansible-examples/inventory.yml) runs the playbooks on the controller.
+[`inventory.yml`](/ansible/_data/ansible-examples/inventory.yml) selects the local controller.
 
 ```yaml file=../_data/ansible-examples/inventory.yml
 ```
 
-The read-only [`inspect.yml`](/ansible/_data/ansible-examples/inspect.yml) selects the inspection action.
+[`inspect.yml`](/ansible/_data/ansible-examples/inspect.yml) reads the resources and shows the operations needed to converge.
 
 ```yaml file=../_data/ansible-examples/inspect.yml
 ```
 
-Continue with the [HTTP lifecycle](/ansible/en/lifecycle/). For command arguments and
-agent tools, see the [xcsh reference](/ansible/en/reference/xcsh/).
+Continue with the [HTTP lifecycle](/ansible/en/lifecycle/).

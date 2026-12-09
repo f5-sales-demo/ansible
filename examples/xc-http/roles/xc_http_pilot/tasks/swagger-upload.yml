@@ -1,0 +1,61 @@
+---
+- name: Record upload intent before sending any document
+  ansible.builtin.copy:
+    content: "{{ xc_swagger_identity | combine({'version': none}) | to_json }}\n"
+    dest: "{{ xc_swagger_receipt }}"
+    mode: '0600'
+  changed_when: false
+  diff: false
+
+- name: Upload the OpenAPI document to Swagger storage
+  ansible.builtin.uri:
+    url: "{{ xc_swagger_item }}"
+    method: PUT
+    headers: "{{ xc_api_headers }}"
+    body_format: json
+    body:
+      namespace: "{{ xc_namespace }}"
+      name: "{{ xc_swagger_name }}"
+      object_type: swagger
+      content_format: json
+      string_value: "{{ xc_swagger_document.content | b64decode }}"
+    follow_redirects: none
+    unredirected_headers: [Authorization]
+    use_netrc: false
+    use_proxy: false
+    validate_certs: true
+    timeout: 15
+  register: xc_swagger_upload
+  failed_when: false
+  changed_when: false
+  no_log: true
+
+- name: Reject a declined upload without claiming a concurrent version
+  when: xc_swagger_upload.status | default(-1) in range(300, 500) and xc_swagger_upload.status != 408
+  block:
+    - name: Clear the intent for the declined upload
+      ansible.builtin.file:
+        path: "{{ xc_swagger_receipt }}"
+        state: absent
+      changed_when: false
+
+    - name: Report the declined upload
+      ansible.builtin.fail:
+        msg: Swagger upload was rejected (HTTP {{ xc_swagger_upload.status }}).
+
+- name: Resolve the version even if the upload response was lost
+  ansible.builtin.include_tasks: swagger-versions.yml
+
+- name: Require an exact version from the upload
+  ansible.builtin.assert:
+    that: xc_swagger_version is not none
+    quiet: true
+    fail_msg: Swagger upload did not confirm one exact version (HTTP {{ xc_swagger_upload.status | default(-1) }}).
+
+- name: Confirm the uploaded version by independent readback
+  ansible.builtin.include_tasks: swagger-readback.yml
+
+- name: Report the verified Swagger upload
+  ansible.builtin.debug:
+    msg: "{{ xc_namespace }}/swagger/{{ xc_swagger_name }}: created exact version"
+  changed_when: true

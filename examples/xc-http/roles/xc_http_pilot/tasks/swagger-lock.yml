@@ -1,0 +1,59 @@
+---
+- name: Prepare a private lock file in the project directory
+  ansible.builtin.tempfile:
+    path: "{{ playbook_dir }}"
+    state: file
+    prefix: .swagger-lock-
+  register: xc_lock_candidate
+  changed_when: false
+
+- name: Serialize the OpenAPI lifecycle
+  block:
+    - name: Claim the project lock with an atomic hard link
+      ansible.builtin.command:
+        expand_argument_vars: false
+        argv:
+          - ln
+          - --no-target-directory
+          - "{{ xc_lock_candidate.path }}"
+          - "{{ xc_swagger_lock }}"
+      register: xc_lock_claim
+      changed_when: false
+      failed_when: false
+
+    - name: Require exclusive access to the OpenAPI project
+      ansible.builtin.assert:
+        that: xc_lock_claim.rc | default(-1) == 0
+        quiet: true
+        fail_msg: >-
+          Could not acquire .swagger-lock. Check for another controller run or
+          follow the interrupted-run recovery steps in the OpenAPI tutorial.
+
+    - name: Reconcile the OpenAPI project
+      ansible.builtin.include_tasks: reconcile.yml
+  always:
+    - name: Read the inode of the private lock file
+      ansible.builtin.stat:
+        path: "{{ xc_lock_candidate.path }}"
+      register: xc_lock_private
+
+    - name: Read the inode of the project lock
+      ansible.builtin.stat:
+        path: "{{ xc_swagger_lock }}"
+        follow: false
+      register: xc_lock_shared
+
+    - name: Release the lock owned by this run
+      ansible.builtin.file:
+        path: "{{ xc_swagger_lock }}"
+        state: absent
+      changed_when: false
+      when:
+        - xc_lock_shared.stat.inode | default(none) == xc_lock_private.stat.inode
+        - xc_lock_shared.stat.dev | default(none) == xc_lock_private.stat.dev
+
+    - name: Remove this run's private lock file
+      ansible.builtin.file:
+        path: "{{ xc_lock_candidate.path }}"
+        state: absent
+      changed_when: false

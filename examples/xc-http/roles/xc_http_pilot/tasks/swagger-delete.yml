@@ -1,0 +1,69 @@
+---
+- name: Recheck exact storage after removing its consumers
+  ansible.builtin.include_tasks: swagger-versions.yml
+
+- name: Confirm the version still matches the private receipt
+  ansible.builtin.assert:
+    that:
+      - xc_swagger_version is none or xc_swagger_receipt_stat.stat.exists
+      - xc_swagger_version is none or xc_swagger_record.version in [none, xc_swagger_version]
+    quiet: true
+    fail_msg: Swagger version conflict. The exact version must match the original project receipt.
+
+- name: Delete the verified version
+  when: xc_swagger_version is not none
+  block:
+    - name: Recheck the exact version and digest immediately before deletion
+      ansible.builtin.include_tasks: swagger-readback.yml
+
+    - name: Preserve the recovered exact version before deletion
+      ansible.builtin.copy:
+        content: "{{ xc_swagger_identity | combine({'version': xc_swagger_version}) | to_json }}\n"
+        dest: "{{ xc_swagger_receipt }}"
+        mode: '0600'
+      when: xc_swagger_record.version is none
+      changed_when: false
+      diff: false
+
+    - name: Delete only the verified Swagger version
+      ansible.builtin.uri:
+        url: "{{ xc_swagger_item }}/{{ xc_swagger_version }}"
+        method: DELETE
+        headers: "{{ xc_api_headers }}"
+        follow_redirects: none
+        unredirected_headers: [Authorization]
+        use_netrc: false
+        use_proxy: false
+        validate_certs: true
+        timeout: 15
+      failed_when: false
+      changed_when: false
+      no_log: true
+
+    - name: Remember the version targeted by this run
+      ansible.builtin.set_fact:
+        xc_swagger_deleted_version: "{{ xc_swagger_version }}"
+
+- name: Confirm the targeted version is absent
+  ansible.builtin.include_tasks: read.yml
+  vars:
+    xc_read_url: "{{ xc_swagger_item }}/{{ xc_swagger_deleted_version | default(xc_swagger_record.version) }}"
+    xc_target: "deleted Swagger version for {{ xc_namespace }}/{{ xc_swagger_name }}"
+    xc_read_codes: [404]
+    xc_api_use_proxy: false
+  when: xc_swagger_deleted_version is defined or (xc_swagger_record.version | default(none)) is not none
+
+- name: Confirm the exact-name listing is empty
+  ansible.builtin.include_tasks: swagger-versions.yml
+
+- name: Require absence of all versions before clearing the receipt
+  ansible.builtin.assert:
+    that: xc_swagger_version is none
+    quiet: true
+    fail_msg: Swagger deletion did not confirm exact absence. Retain the receipt and inspect storage.
+
+- name: Clear the receipt after confirming absence
+  ansible.builtin.file:
+    path: "{{ xc_swagger_receipt }}"
+    state: absent
+  changed_when: xc_swagger_deleted_version is defined

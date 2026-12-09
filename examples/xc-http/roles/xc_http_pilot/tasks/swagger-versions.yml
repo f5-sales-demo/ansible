@@ -1,0 +1,38 @@
+---
+- name: Read every version of the exact Swagger name
+  ansible.builtin.include_tasks: read.yml
+  vars:
+    xc_read_url: "{{ xc_swagger_collection }}?name={{ xc_swagger_name }}&query_type=EXACT_MATCH&latest_version_only=false"
+    xc_target: "Swagger listing for {{ xc_namespace }}/{{ xc_swagger_name }}"
+    xc_read_codes: [200]
+    xc_api_use_proxy: false
+
+- name: Validate the exact-name listing
+  vars:
+    xc_swagger_items: "{{ xc_read.json['items'] | default(none) }}"
+  ansible.builtin.assert:
+    that:
+      - xc_swagger_items is sequence and xc_swagger_items is not string and xc_swagger_items is not mapping
+      - xc_swagger_items | length <= 1
+      - xc_swagger_items | length == 0 or xc_swagger_items[0] is mapping
+      - xc_swagger_items | length == 0 or xc_swagger_items[0].name | default(none) in [xc_swagger_name, xc_namespace ~ '/' ~ xc_swagger_name]
+    quiet: true
+    fail_msg: Invalid or ambiguous exact-name Swagger listing.
+
+- name: Validate the version returned for the named object
+  vars:
+    xc_swagger_versions: "{{ xc_read.json['items'][0].versions | default(none) }}"
+  ansible.builtin.assert:
+    that:
+      - xc_swagger_versions is sequence and xc_swagger_versions is not string and xc_swagger_versions is not mapping
+      - xc_swagger_versions | length == 1
+      - xc_swagger_versions[0] is mapping
+      - xc_swagger_versions[0].version | default(none) is string
+      - xc_swagger_versions[0].version is match(xc_swagger_version_pattern)
+    quiet: true
+    fail_msg: Swagger version conflict. The listing must return one valid exact version for the named object.
+  when: xc_read.json['items'] | length == 1
+
+- name: Record the resolved storage version
+  ansible.builtin.set_fact:
+    xc_swagger_version: "{{ xc_read.json['items'][0].versions[0].version if xc_read.json['items'] else none }}"

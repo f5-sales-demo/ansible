@@ -1,32 +1,116 @@
 ---
-- name: Reconcile the versioned Swagger object on the controller
-  ansible.builtin.command:
-    argv:
-      - "{{ ansible_playbook_python }}"
-      - "{{ role_path }}/files/swagger.py"
-      - "{{ xc_swagger_action }}"
-      - "{{ xc_api_url }}"
-      - "{{ xc_namespace }}"
-      - "{{ xc_swagger_name }}"
-      - "{{ playbook_dir }}"
-  check_mode: false
-  register: xc_swagger
-  changed_when: false
+- name: Read the exact local OpenAPI document
+  ansible.builtin.slurp:
+    src: "{{ playbook_dir }}/openapi.json"
+  register: xc_swagger_document
+  no_log: true
 
-- name: Record the exact Swagger reference for API definitions
+- name: Record the document identity
+  vars:
+    xc_document_text: "{{ xc_swagger_document.content | b64decode }}"
   ansible.builtin.set_fact:
-    xc_swagger_result: "{{ xc_swagger.stdout | from_json }}"
+    xc_swagger_identity:
+      origin: "{{ xc_api_url }}"
+      namespace: "{{ xc_namespace }}"
+      name: "{{ xc_swagger_name }}"
+      sha256: "{{ xc_document_text | hash('sha256') }}"
+  no_log: true
 
-- name: Report Swagger storage operation
-  ansible.builtin.debug:
-    msg: "{{ xc_namespace }}/swagger/{{ xc_swagger_name }}: {{ xc_swagger_result.operation }}"
-  changed_when: >-
-    xc_swagger_result.changed
-    or (ansible_check_mode and xc_action in ['apply', 'teardown'] and xc_swagger_result.operation != 'none')
+- name: Check for the local Swagger receipt
+  ansible.builtin.stat:
+    path: "{{ xc_swagger_receipt }}"
+    follow: false
+  register: xc_swagger_receipt_stat
 
-- name: Require the versioned document during verification
+- name: Load the private receipt
+  when: xc_swagger_receipt_stat.stat.exists
+  block:
+    - name: Require a private regular receipt file
+      ansible.builtin.assert:
+        that:
+          - xc_swagger_receipt_stat.stat.isreg
+          - xc_swagger_receipt_stat.stat.mode == '0600'
+        quiet: true
+
+    - name: Read the receipt
+      ansible.builtin.slurp:
+        src: "{{ xc_swagger_receipt }}"
+      register: xc_swagger_receipt_data
+      no_log: true
+
+    - name: Parse the receipt
+      ansible.builtin.set_fact:
+        xc_swagger_record: "{{ xc_swagger_receipt_data.content | b64decode | from_json }}"
+      no_log: true
+
+    - name: Bind the receipt to this scope and document
+      ansible.builtin.assert:
+        that:
+          - xc_swagger_record is mapping
+          - xc_swagger_record.keys() | sort == ['name', 'namespace', 'origin', 'sha256', 'version']
+          - xc_swagger_record | dict2items | rejectattr('key', 'equalto', 'version') | items2dict == xc_swagger_identity
+          - xc_swagger_record.version is none or (xc_swagger_record.version is string and xc_swagger_record.version is match(xc_swagger_version_pattern))
+        quiet: true
+      no_log: true
+  rescue:
+    - name: Stop on an invalid Swagger receipt
+      ansible.builtin.fail:
+        msg: Invalid Swagger receipt. Use the private receipt from the original project and document.
+
+- name: List the exact Swagger object and its versions
+  ansible.builtin.include_tasks: swagger-versions.yml
+
+- name: Require a receipt for every existing Swagger version
   ansible.builtin.assert:
-    that: xc_swagger_result.reference is defined
+    that:
+      - xc_swagger_version is none or xc_swagger_receipt_stat.stat.exists
+      - xc_swagger_version is none or xc_swagger_record.version in [none, xc_swagger_version]
     quiet: true
-    fail_msg: "The exact Swagger version could not be verified."
+    fail_msg: Swagger version conflict. Use the original project receipt or a new run ID.
+
+- name: Verify the scope and digest of the existing version
+  ansible.builtin.include_tasks: swagger-readback.yml
+  when: xc_swagger_version is not none
+
+- name: Require a resolved version for a recorded upload
+  ansible.builtin.assert:
+    that: xc_swagger_version is not none
+    quiet: true
+    fail_msg: Recorded Swagger upload has no exact version. Inspect the receipt and storage before retrying.
+  when:
+    - xc_action != 'teardown'
+    - xc_swagger_receipt_stat.stat.exists
+
+- name: Require a verified Swagger version when verifying traffic
+  ansible.builtin.assert:
+    that: xc_swagger_version is not none
+    quiet: true
+    fail_msg: The exact Swagger version could not be verified.
   when: xc_action == 'verify'
+
+- name: Report the Swagger storage operation
+  vars:
+    xc_swagger_operation: >-
+      {{ ('delete' if xc_swagger_version is not none else 'none') if xc_action == 'teardown'
+         else 'create' if xc_swagger_version is none else 'none' }}
+  ansible.builtin.debug:
+    msg: "{{ xc_namespace }}/swagger/{{ xc_swagger_name }}: {{ xc_swagger_operation }}"
+  changed_when: ansible_check_mode and xc_action in ['apply', 'teardown'] and xc_swagger_operation != 'none'
+
+- name: Upload the document or finalize a recovered receipt
+  when:
+    - xc_action == 'apply'
+    - not ansible_check_mode
+  block:
+    - name: Upload a new Swagger document
+      ansible.builtin.include_tasks: swagger-upload.yml
+      when: xc_swagger_version is none
+
+    - name: Save the verified version in the private receipt
+      ansible.builtin.copy:
+        content: "{{ xc_swagger_identity | combine({'version': xc_swagger_version}) | to_json }}\n"
+        dest: "{{ xc_swagger_receipt }}"
+        mode: '0600'
+      when: not xc_swagger_receipt_stat.stat.exists or xc_swagger_record.version is none
+      changed_when: false
+      diff: false

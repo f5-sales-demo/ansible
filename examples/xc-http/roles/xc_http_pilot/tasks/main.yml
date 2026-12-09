@@ -22,12 +22,12 @@
       - xc_health_path is match('^/([a-zA-Z0-9._~/-])*\Z')
       - xc_origin_health_path is undefined or xc_origin_health_path is match('^/([a-zA-Z0-9._~/-])*\Z')
       - xc_expected_body is string and xc_expected_body | length > 0
-    fail_msg: Review the generated pilot-vars.json and select a lifecycle playbook.
+    fail_msg: Review pilot-vars.json and profile.json and select a lifecycle playbook.
 
 - name: Require an XC API token in the controller environment
   ansible.builtin.fail:
-    msg: Set XCSH_API_TOKEN in the Ansible controller environment.
-  when: not lookup('ansible.builtin.env', 'XCSH_API_TOKEN')
+    msg: Set F5XC_API_TOKEN in the Ansible controller environment.
+  when: not xc_api_token
 
 - name: Confirm the sandbox namespace exists
   ansible.builtin.include_tasks: read.yml
@@ -42,36 +42,16 @@
     quiet: true
     fail_msg: "XC did not list {{ xc_namespace }} among the namespaces visible to this token."
 
-- name: Check ownership of all targets before writing
-  ansible.builtin.include_tasks: observe.yml
-  loop: "{{ xc_resources }}"
-  loop_control:
-    loop_var: xc_resource
-    label: "{{ xc_resource.kind }}/{{ xc_resource.name }}"
-  when: xc_action in ['apply', 'teardown']
-
-- name: Resolve the Swagger version before reconciling its consumers
-  ansible.builtin.include_tasks: swagger.yml
+- name: Reconcile the OpenAPI project under its controller lock
+  ansible.builtin.include_tasks: swagger-lock.yml
   when:
     - xc_api_validation is defined
-    - xc_action != 'teardown'
-  vars:
-    xc_swagger_action: "{{ 'apply' if xc_action == 'apply' and not ansible_check_mode else 'observe' }}"
+    - xc_action in ['apply', 'teardown']
+    - not ansible_check_mode
 
-- name: Inspect or reconcile XC resources
-  ansible.builtin.include_tasks: resource.yml
-  loop: "{{ (xc_resources | reverse | list) if xc_action == 'teardown' else xc_resources }}"
-  loop_control:
-    loop_var: xc_resource
-    label: "{{ xc_resource.kind }}/{{ xc_resource.name }}"
-
-- name: Tear down the exact Swagger version after its consumers
-  ansible.builtin.include_tasks: swagger.yml
-  when:
-    - xc_api_validation is defined
-    - xc_action == 'teardown'
-  vars:
-    xc_swagger_action: "{{ 'preview-delete' if ansible_check_mode else 'delete' }}"
+- name: Inspect or reconcile without taking a mutation lock
+  ansible.builtin.include_tasks: reconcile.yml
+  when: xc_api_validation is undefined or xc_action not in ['apply', 'teardown'] or ansible_check_mode
 
 - name: Verify public DNS and the response through XC
   when: xc_action == 'verify'

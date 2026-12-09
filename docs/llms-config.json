@@ -1,5 +1,14 @@
 {
-  "promote": ["index", "quickstart", "lifecycle", "tutorials/live-http-example"],
+  "promote": [
+    "index",
+    "quickstart",
+    "lifecycle",
+    "tutorials/live-http-example",
+    "tutorials/managed-https",
+    "tutorials/https-health",
+    "tutorials/https-api",
+    "tutorials/https-security"
+  ],
   "exclude": ["en/best-practices{,/**}"],
   "minify": {
     "whitespace": false,
