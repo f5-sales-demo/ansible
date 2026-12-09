@@ -1,19 +1,28 @@
 # Ansible
 
-Use Ansible on Ubuntu to preview, apply, verify, and clean up F5 Distributed Cloud API changes.
+Use `ansible-playbook` on Ubuntu to preview, apply, verify, and remove F5 Distributed
+Cloud resources in a sandbox. Install the pinned `ansible-core` from [requirements.txt](https://github.com/f5-sales-demo/ansible/blob/main/requirements.txt)
+with Python 3.12 and export `F5XC_API_TOKEN` through your credential loader.
 
-- [Generate and preview the HTTP project](https://f5-sales-demo.github.io/ansible/en/quickstart/).
-- [Browse the HTTP and HTTPS examples](https://f5-sales-demo.github.io/ansible/en/).
-- [Run the HTTP lifecycle](https://f5-sales-demo.github.io/ansible/en/lifecycle/) to manage an origin pool and public load balancer in a sandbox.
-- [Explore API families](https://f5-sales-demo.github.io/ansible/en/reference/api-families/) for methods, scope, and lifecycle constraints.
-- [Use the xcsh Ansible plugin](https://f5-sales-demo.github.io/ansible/en/reference/xcsh/) to work with the same playbooks on Ubuntu.
+- [Copy and preview a project](https://f5-sales-demo.github.io/ansible/en/quickstart/).
+- [Run the HTTP lifecycle](https://f5-sales-demo.github.io/ansible/en/lifecycle/)
+  to manage an origin pool and public load balancer.
+- [Browse the examples](https://f5-sales-demo.github.io/ansible/en/#examples)
+  for managed HTTPS, origin health checks, OpenAPI validation, and security controls.
+- [Explore API families](https://f5-sales-demo.github.io/ansible/en/reference/api-families/)
+  for methods, scope, and lifecycle constraints.
 
-Browse the [runnable playbooks](https://github.com/f5-sales-demo/ansible/tree/main/examples/xc-http)
-and [generator input](https://github.com/f5-sales-demo/ansible/blob/main/examples/xc-http.inputs.json).
+Copy the [starter project](https://github.com/f5-sales-demo/ansible/tree/main/examples/xc-http)
+to a private directory and edit `pilot-vars.json`. For HTTPS, copy the selected
+[profile](https://github.com/f5-sales-demo/ansible/tree/main/examples/profiles) to
+`profile.json`. The OpenAPI example also uses the bundled [schema fixture](https://github.com/f5-sales-demo/ansible/blob/main/examples/fixtures/widget-api/openapi.json).
 
-Start with the [machine-readable index](https://f5-sales-demo.github.io/ansible/llms.txt),
-the [short documentation bundle](https://f5-sales-demo.github.io/ansible/llms-small.txt),
-or the [full documentation bundle](https://f5-sales-demo.github.io/ansible/llms-full.txt).
+Run the same playbooks with any coding assistant. The optional xcsh integration
+is documented in the [marketplace](https://github.com/f5-sales-demo/marketplace/tree/main/plugins/ansible).
+
+For machine-readable documentation, see the [index](https://f5-sales-demo.github.io/ansible/llms.txt),
+[short bundle](https://f5-sales-demo.github.io/ansible/llms-small.txt), and
+[full bundle](https://f5-sales-demo.github.io/ansible/llms-full.txt).
 
 ## Contribute
 
