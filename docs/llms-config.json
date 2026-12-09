@@ -9,9 +9,7 @@
     "tutorials/https-api",
     "tutorials/https-security"
   ],
-  "exclude": [
-    "en/best-practices{,/**}"
-  ],
+  "exclude": ["en/best-practices{,/**}"],
   "minify": {
     "whitespace": false,
     "caution": false,
