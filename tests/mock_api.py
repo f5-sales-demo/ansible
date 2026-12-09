@@ -579,6 +579,18 @@ def swagger_campaign(run: PlaybookRunner, server: XCServer) -> None:
         ("POST", POOL_COLLECTION),
         ("POST", LB_COLLECTION),
     )
+    # A collision can leave identical foreign content in storage. A definitive
+    # rejection must clear the local intent so a retry cannot claim that version.
+    server.errors["PUT", SWAGGER] = (409, True)
+    run(
+        "apply",
+        error="Swagger upload was rejected (HTTP 409)",
+        writes=(("PUT", SWAGGER),),
+    )
+    assert not receipt.exists()
+    run("apply", error="Swagger version conflict")
+    server.swagger.clear()
+
     server.errors["PUT", SWAGGER] = (503, True)
     server.pause_upload = True
     contender_rejected = Event()

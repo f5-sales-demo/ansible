@@ -30,23 +30,25 @@
   changed_when: false
   no_log: true
 
+- name: Reject a declined upload without claiming a concurrent version
+  when: xc_swagger_upload.status | default(-1) in range(300, 500) and xc_swagger_upload.status != 408
+  block:
+    - name: Clear the intent for the declined upload
+      ansible.builtin.file:
+        path: "{{ xc_swagger_receipt }}"
+        state: absent
+      changed_when: false
+
+    - name: Report the declined upload
+      ansible.builtin.fail:
+        msg: Swagger upload was rejected (HTTP {{ xc_swagger_upload.status }}).
+
 - name: Resolve the version even if the upload response was lost
   ansible.builtin.include_tasks: swagger-versions.yml
 
-- name: Clear the intent after a rejected upload with no stored version
-  ansible.builtin.file:
-    path: "{{ xc_swagger_receipt }}"
-    state: absent
-  when:
-    - xc_swagger_upload.status | default(-1) in range(400, 500)
-    - xc_swagger_version is none
-  changed_when: false
-
 - name: Require an exact version from the upload
   ansible.builtin.assert:
-    that:
-      - xc_swagger_upload.status | default(-1) not in range(300, 500)
-      - xc_swagger_version is not none
+    that: xc_swagger_version is not none
     quiet: true
     fail_msg: Swagger upload did not confirm one exact version (HTTP {{ xc_swagger_upload.status | default(-1) }}).
 
