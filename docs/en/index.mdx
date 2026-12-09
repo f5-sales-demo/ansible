@@ -1,22 +1,22 @@
 ---
 title: Ansible
-description: Operate F5 Distributed Cloud API resources from an Ubuntu controller.
+description: Set up Ansible and choose a sandbox example for F5 Distributed Cloud.
 template: splash
 prev: false
 next: false
 sidebar:
   order: 0
 hero:
-  tagline: Preview, apply, verify, and clean up API changes.
+  tagline: Preview changes, deploy to your sandbox, and verify your public endpoint.
   image:
     file: ./_assets/ansible-hero.webp
     alt: A playbook branches into API requests that converge on verified state.
   actions:
-    - text: Get started
+    - text: Set up Ansible
       link: /ansible/en/quickstart/
       icon: right-arrow
       variant: primary
-    - text: Browse tutorials
+    - text: Choose an example
       link: /ansible/en/#examples
       variant: secondary
 ---
@@ -25,16 +25,20 @@ hero:
 
 Use a separate hostname and run ID for each sandbox deployment.
 
-| Example | Sandbox exercise | Markdown |
-| --- | --- | --- |
-| [HTTP load balancer](/ansible/en/tutorials/live-http-example/) | Create, update, and remove the resources in the [HTTP lifecycle](/ansible/en/lifecycle/). | [Markdown](/ansible/en/tutorials/live-http-example.md) |
-| [Managed HTTPS](/ansible/en/tutorials/managed-https/) | Check certificate issuance, redirects, HSTS, and TLS policy. | [Markdown](/ansible/en/tutorials/managed-https.md) |
-| [Origin health checks](/ansible/en/tutorials/https-health/) | Observe a failed probe and restore service. | [Markdown](/ansible/en/tutorials/https-health.md) |
-| [API schema enforcement](/ansible/en/tutorials/https-api/) | Reject a request with the wrong field type. | [Markdown](/ansible/en/tutorials/https-api.md) |
-| [HTTPS security toggles](/ansible/en/tutorials/https-security/) | Enable, disable, and restore a security control. | [Markdown](/ansible/en/tutorials/https-security.md) |
+| Guide | What you’ll do |
+| --- | --- |
+| [View the live HTTP example](/ansible/en/tutorials/live-http-example/) | See a running load balancer, then [deploy and remove one in your sandbox](/ansible/en/lifecycle/). |
+| [Set up managed HTTPS](/ansible/en/tutorials/managed-https/) | Verify the managed certificate and HTTP-to-HTTPS redirect, then change the TLS policy. |
+| [Test origin health checks](/ansible/en/tutorials/https-health/) | Trigger a failed health check and restore service. |
+| [Validate requests against an OpenAPI schema](/ansible/en/tutorials/https-api/) | Confirm that the load balancer rejects requests with the wrong field type. |
+| [Change HTTPS security settings](/ansible/en/tutorials/https-security/) | Enable, disable, and restore a security control. |
+
+[Browse the guides as plain text](/ansible/_llms-txt/en/tutorials.txt)
 
 ## Reference and troubleshooting
 
-- Review request safeguards and endpoint contracts. [Common API controls](/ansible/en/concepts/common-controls/) · [API families](/ansible/en/reference/api-families/)
-- Investigate a failed request or uncertain write. [Diagnose request failures](/ansible/en/troubleshooting/diagnose-requests/) · [Recover an ambiguous write](/ansible/en/troubleshooting/recover-write/)
-- Turn reusable playbooks into modules. [Design an API collection](/ansible/en/best-practices/design-a-collection/)
+- [Use API tokens, HTTPS, and resource ownership checks](/ansible/en/concepts/common-controls/)
+- [Find API endpoints by resource type](/ansible/en/reference/api-families/)
+- [Diagnose failed API requests](/ansible/en/troubleshooting/diagnose-requests/)
+- [Check whether an API write took effect](/ansible/en/troubleshooting/recover-write/)
+- [Design a reusable Ansible collection](/ansible/en/best-practices/design-a-collection/)
