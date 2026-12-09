@@ -68,9 +68,9 @@ class XCServer(ThreadingHTTPServer):
         self.stale = False
         self.missing_form = False
         self.swagger: dict[str, dict[str, Any]] = {}
-        self.pause_upload = False
         self.upload_received = Event()
         self.resume_upload = Event()
+        self.resume_upload.set()
 
     @property
     def origin(self) -> str:
@@ -140,7 +140,7 @@ class XCHandler(BaseHTTPRequestHandler):
             assert request["object_type"] == "swagger"
             assert request["content_format"] == "json"
             api.swagger[VERSION] = storage_record(api, request["string_value"])
-            if api.pause_upload:
+            if not api.resume_upload.is_set():
                 api.upload_received.set()
                 assert api.resume_upload.wait(45), (
                     "Timed out awaiting the competing run"
@@ -592,7 +592,7 @@ def swagger_campaign(run: PlaybookRunner, server: XCServer) -> None:
     server.swagger.clear()
 
     server.errors["PUT", SWAGGER] = (503, True)
-    server.pause_upload = True
+    server.resume_upload.clear()
     contender_rejected = Event()
     competing = Thread(
         target=check_competing_run,
@@ -604,7 +604,6 @@ def swagger_campaign(run: PlaybookRunner, server: XCServer) -> None:
     finally:
         server.resume_upload.set()
         competing.join(timeout=60)
-        server.pause_upload = False
     assert not competing.is_alive()
     assert contender_rejected.is_set()
     run.env.pop("XCSH_API_TOKEN")
@@ -623,6 +622,13 @@ def swagger_campaign(run: PlaybookRunner, server: XCServer) -> None:
     run("apply", changed=0)
     run.preview("teardown", changed=4)
 
+    check_swagger_deletion(run, server, receipt, record, doc)
+
+
+def check_swagger_deletion(
+    run: PlaybookRunner, server: XCServer, receipt: Path, record: dict, doc: bytes
+) -> None:
+    stored = server.swagger[VERSION]
     receipt.write_text(
         json.dumps({**record, "version": "other-version"}), encoding="utf-8"
     )
