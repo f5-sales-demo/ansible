@@ -28,7 +28,7 @@ also owns the blocking firewall referenced by its listener.
 
 The deployments were verified on 2026-12-08 with independent API
 and DNS reads, trusted HTTPS, and the normal HTTPBin response. Disposable runs verified enable, disable, restore, and teardown. The traffic checks cover ordinary application
-requests. [Source profiles](https://github.com/f5-sales-demo/ansible/tree/0295c74ff0f4c0f5e66fcee0bacf63cbfde1f9f4/examples/profiles)
+requests.
 
 ## Prerequisites
 
@@ -74,8 +74,8 @@ their respective inventory or analytics views.
 ## Security controls in the API contract
 
 The fields below appear in `viewshttp_loadbalancerCreateSpecType` and
-`viewshttp_loadbalancerReplaceSpecType` from the
-[pinned v12.5.6 OpenAPI release](https://github.com/f5-sales-demo/api-specs-enriched/releases/tag/v12.5.6).
+`viewshttp_loadbalancerReplaceSpecType` in the
+[current HTTP load balancer specification](https://github.com/f5-sales-demo/api-specs-enriched/blob/main/docs/specifications/api/virtual.json).
 Each row identifies the scope or prerequisite for qualifying behavior.
 
 The HTTPBin origin supplies status responses and JSON echo for the live
