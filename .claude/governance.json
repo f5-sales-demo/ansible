@@ -16,7 +16,8 @@
       ".gitignore",
       ".pre-commit-config.yaml",
       ".github/workflows/antigravity-review.yml",
-      "scripts/lint-mdx-prose.sh"
+      "scripts/lint-mdx-prose.sh",
+      "README.md"
     ],
     "xcsh-action": ["README.md"],
     "terraform-provider-xcsh": [".github/workflows/translation-audit.yml", "scripts/locale-lint.sh"],
