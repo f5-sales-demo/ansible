@@ -1,15 +1,73 @@
 ---
-title: Run the HTTP lifecycle
-description: Apply, verify, update, and remove the HTTP load balancer and origin pool.
+title: Reconcile an XC resource
+description: Select a create, replace, or delete from exact readback and verify the result.
 sidebar:
   order: 2
 ---
 
-From the sandbox project created in the [quickstart](/ansible/en/quickstart/),
-apply the previewed changes and verify your public endpoint. Use your own
-hostname and run ID for the apply and teardown steps. [Live configuration](/ansible/en/tutorials/live-http-example/)
+## How updates work
+
+For each configuration resource, define its namespace, exact name, ownership label,
+managed fields, mutually exclusive schema choices, and dependencies. The HTTP
+starter uses `ansible-pilot: <run-id>` as its ownership marker. Choose names and
+a marker appropriate to your project. Keep them stable across runs.
+
+Read every target before the first mutation to detect ownership conflicts across
+the project. Read the individual target again immediately before deciding its
+operation. Request the exact item with `?response_format=2`. The tracked role
+checks name, namespace and run label on every successful exact read, including
+post-write readback.
+
+```yaml file=../_data/ansible-examples/observe.yml
+```
+
+| Exact observation | Apply | Teardown | Evidence |
+| --- | --- | --- | --- |
+| Scoped 404 | POST desired identity, label and spec to the collection | Skip | After create, exact GET returns the owned object with matching managed fields. |
+| 200 with unexpected name, namespace, or ownership | Stop | Stop | Resolve the mismatch before any mutation. |
+| 200, owned, managed fields and schema choices match | Skip, report `changed=0` | DELETE the exact item | After delete, exact GET returns 404. |
+| 200, owned, managed fields differ or a conflicting schema choice remains | PUT the exact item using its writable form and current version | DELETE the exact item | After replace, exact GET confirms identity, ownership, fields and choices. |
+| Unexpected read status or malformed successful response | Stop | Stop | Diagnose the scoped read before planning a write. |
+
+`inspect.yml` reports the operation with `changed=0`. In `--check`, reads run
+with `check_mode: false` and `changed_when: false`. Report a predicted change
+for an apply or teardown that needs a write, and gate the write on
+`not ansible_check_mode`. Verification fails on drift.
+
+```yaml file=../_data/ansible-examples/resource.yml
+```
+
+### Construct the replacement
+
+1. Compare the desired fields against `replace_form.spec`. Project nested
+   mappings and ordered lists onto the managed keys so extra API defaults alone
+   do not trigger drift. For this role the domains, route pools, and origin
+   servers are authoritative lists. A change to one of these lists sends its
+   desired contents.
+2. Require mappings for `replace_form.metadata` and `replace_form.spec` and a
+   nonempty string in the GET response's top-level `resource_version` before
+   PUT. A plain GET can include operational fields that the API cannot accept.
+3. Start with writable metadata and spec. Keep labels, descriptions, and
+   unrelated writable settings. At each managed schema choice remove the
+   competing alternatives, then recursively overlay changed fields. For
+   example, switching the TLS policy replaces the previous policy choice while
+   preserving unrelated listener settings.
+4. Send `metadata`, the resulting `spec`, and that exact `resource_version` in
+   the PUT body. A 409 ends the attempt. Read the latest version and review the
+   newly computed change before another apply.
+5. On success or an uncertain transport/server result, GET the exact item again.
+   Count the change only when readback confirms the intended result. If it
+   differs or the read fails, stop before any retry. If two actors remove the same object, a 404 on DELETE followed by confirmed
+   absence reports no change.
+
+[Comparison, merge templates, write and readback tasks](/ansible/en/reference/role-source/)
+· [Failed request](/ansible/en/troubleshooting/diagnose-requests/)
+· [Ambiguous write](/ansible/en/troubleshooting/recover-write/)
 
 ## Apply and verify
+
+From the private project in the [quickstart](/ansible/en/quickstart/), run the
+previewed apply, verify the configured state and public response, then repeat.
 
 ```sh
 ansible-playbook -i inventory.yml apply.yml
@@ -17,32 +75,18 @@ ansible-playbook -i inventory.yml verify.yml
 ansible-playbook -i inventory.yml apply.yml
 ```
 
-A fresh apply creates the pool before the load balancer and reports
-`changed=2`. Verify checks both resources and waits for HTTP 200 with
-the configured response body. The repeat apply should report `changed=0`.
-If apply stops midway, run `inspect.yml` before retrying.
-
-[`apply.yml`](/ansible/_data/ansible-examples/apply.yml) reconciles the configuration.
-
-```yaml file=../_data/ansible-examples/apply.yml
-```
-
-[`verify.yml`](/ansible/_data/ansible-examples/verify.yml) checks the configuration and endpoint.
-
-```yaml file=../_data/ansible-examples/verify.yml
-```
+A new HTTP project creates the pool before the load balancer (`changed=2`).
+Verify expects HTTP 200 and the exact configured body. Repeat apply should
+report `changed=0`. After a partial apply, inspect before continuing.
 
 ## Replace the load balancer
 
-Set `xc_route_weight` to `2` in `pilot-vars.json`. Run
-`ansible-playbook -i inventory.yml apply.yml --check` and expect one
-planned replacement. Apply, verify, and apply again to check convergence.
-The single pool continues to receive all traffic.
+Set `xc_route_weight` to `2` in `pilot-vars.json`. Preview with
+`ansible-playbook -i inventory.yml apply.yml --check`. Expect one replacement.
+Apply, verify, and repeat apply to check convergence. The single pool continues
+to receive all traffic.
 
 ## Remove the resources
-
-Run teardown even after a partial apply. It removes the load balancer first,
-then the origin pool.
 
 ```sh
 ansible-playbook -i inventory.yml teardown.yml --check
@@ -50,35 +94,8 @@ ansible-playbook -i inventory.yml teardown.yml
 ansible-playbook -i inventory.yml inspect.yml
 ```
 
-Inspection should report both resources absent. Independently query the
-tenant API for both exact names in the namespace.
-Expect HTTP 404 for `ansible-<run-id>-http` under `http_loadbalancers` and
-`ansible-<run-id>-pool` under `origin_pools`. Query an authoritative name
-server for the pilot hostname and confirm that the record has been removed.
-
-[`teardown.yml`](/ansible/_data/ansible-examples/teardown.yml) selects the removal action.
-
-```yaml file=../_data/ansible-examples/teardown.yml
-```
-
-## How updates work
-
-Each entry point imports [`lifecycle.yml`](/ansible/_data/ansible-examples/lifecycle.yml), which loads
-`pilot-vars.json` followed by `profile.json` and runs the same role. Keep the
-project configuration through teardown so the playbooks use the same resource names.
-
-```yaml file=../_data/ansible-examples/lifecycle.yml
-```
-
-The shared `ansible.builtin.uri` role checks the resource's namespace, name,
-and run label before it writes or deletes. GET requests can run in check
-mode, and the role skips writes. The role requests `response_format=2` on
-GET and compares the managed fields in the writable `replace_form`. It
-preserves unrelated writable fields and sends the current
-`resource_version` on PUT. The managed domain, route-pool, and origin-server
-lists are authoritative. A stale version ends the run. After an ambiguous
-write, the role checks the desired state through an exact read.
-
-Use the [API families guide](/ansible/en/reference/api-families/) to find current
-OpenAPI specifications and replacement contracts. If you need to resolve an
-uncertain outcome, see [Recover an ambiguous write](/ansible/en/troubleshooting/recover-write/).
+Teardown removes consumers before dependencies. Independently GET the exact
+items in the namespace. For HTTP, expect 404 for `ansible-<run-id>-http`
+under `http_loadbalancers` and `ansible-<run-id>-pool` under `origin_pools`.
+Confirm the hostname has disappeared from authoritative DNS. Keep the original
+project configuration through these checks.

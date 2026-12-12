@@ -1,0 +1,118 @@
+---
+title: Read the shared role source
+description: Inspect the tracked playbooks, writable-field comparison, request construction, and verification tasks.
+sidebar:
+  order: 2
+---
+
+Each listing comes from the runnable HTTP starter. Follow the [resource decision table](/ansible/en/lifecycle/#how-updates-work)
+for the ownership gate and operation selector, and the [Swagger storage implementation](/ansible/en/tutorials/https-api/#swagger-storage-tasks)
+for versioned uploads and receipt recovery.
+
+## Entry points
+
+The starter selects localhost and defaults to an empty HTTP profile.
+
+```yaml file=../../_data/ansible-examples/inventory.yml
+```
+
+```json file=../../_data/ansible-examples/profile.json
+```
+
+The four playbooks set the lifecycle action. The shared play loads the project inputs in order.
+
+[`apply.yml`](/ansible/_data/ansible-examples/apply.yml)
+
+```yaml file=../../_data/ansible-examples/apply.yml
+```
+
+[`verify.yml`](/ansible/_data/ansible-examples/verify.yml)
+
+```yaml file=../../_data/ansible-examples/verify.yml
+```
+
+[`teardown.yml`](/ansible/_data/ansible-examples/teardown.yml)
+
+```yaml file=../../_data/ansible-examples/teardown.yml
+```
+
+[`inspect.yml`](/ansible/_data/ansible-examples/inspect.yml)
+
+```yaml file=../../_data/ansible-examples/inspect.yml
+```
+
+[`lifecycle.yml`](/ansible/_data/ansible-examples/lifecycle.yml)
+
+```yaml file=../../_data/ansible-examples/lifecycle.yml
+```
+
+## Resource definitions
+
+The role variables declare managed specs, schema choices, names, and dependency order. The main task validates inputs and selects reconciliation or verification.
+
+[`roles/xc_http_pilot/vars/main.yml`](/ansible/_data/ansible-examples/role-vars.yml)
+
+```yaml file=../../_data/ansible-examples/role-vars.yml
+```
+
+[`roles/xc_http_pilot/tasks/main.yml`](/ansible/_data/ansible-examples/role-main.yml)
+
+```yaml file=../../_data/ansible-examples/role-main.yml
+```
+
+## Read and compare
+
+Reconciliation preflights every target. The exact read and operation selector are embedded in the [lifecycle guide](/ansible/en/lifecycle/#how-updates-work). The comparison projects current values onto the desired shape and removes alternatives at declared schema-choice paths.
+
+[`roles/xc_http_pilot/tasks/reconcile.yml`](/ansible/_data/ansible-examples/reconcile.yml)
+
+```yaml file=../../_data/ansible-examples/reconcile.yml
+```
+
+[`roles/xc_http_pilot/tasks/read.yml`](/ansible/_data/ansible-examples/read.yml)
+
+```yaml file=../../_data/ansible-examples/read.yml
+```
+
+[`roles/xc_http_pilot/tasks/compare.yml`](/ansible/_data/ansible-examples/compare.yml)
+
+```yaml file=../../_data/ansible-examples/compare.yml
+```
+
+[`roles/xc_http_pilot/templates/changed-fields.json.j2`](/ansible/_data/ansible-examples/changed-fields.json.j2)
+
+```text file=../../_data/ansible-examples/changed-fields.json.j2
+```
+
+[`roles/xc_http_pilot/templates/compatible-spec.json.j2`](/ansible/_data/ansible-examples/compatible-spec.json.j2)
+
+```text file=../../_data/ansible-examples/compatible-spec.json.j2
+```
+
+## Write and confirm
+
+The write task builds the request from the selected operation and confirms its outcome with an independent read.
+
+[`roles/xc_http_pilot/tasks/write.yml`](/ansible/_data/ansible-examples/write.yml)
+
+```yaml file=../../_data/ansible-examples/write.yml
+```
+
+## Verify HTTPS and OpenAPI
+
+The certificate status, redirect, HSTS, and synthetic request checks use separate probes.
+
+[`roles/xc_http_pilot/tasks/certificate-status.yml`](/ansible/_data/ansible-examples/certificate-status.yml)
+
+```yaml file=../../_data/ansible-examples/certificate-status.yml
+```
+
+[`roles/xc_http_pilot/tasks/verify-https.yml`](/ansible/_data/ansible-examples/verify-https.yml)
+
+```yaml file=../../_data/ansible-examples/verify-https.yml
+```
+
+[`roles/xc_http_pilot/tasks/verify-api.yml`](/ansible/_data/ansible-examples/verify-api.yml)
+
+```yaml file=../../_data/ansible-examples/verify-api.yml
+```

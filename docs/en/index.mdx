@@ -23,15 +23,22 @@ hero:
 
 ## Examples
 
-Use a separate hostname and run ID for each sandbox deployment.
+To author a project, start with the [resource decision table](/ansible/en/lifecycle/#how-updates-work)
+and the [role or module design guide](/ansible/en/best-practices/design-a-collection/).
+To run an example, follow the [controller and input setup](/ansible/en/quickstart/)
+and select a profile below. Use a separate sandbox hostname and run ID for each project.
 
-| Guide | What you’ll do |
-| --- | --- |
-| [View the live HTTP example](/ansible/en/tutorials/live-http-example/) | See a running load balancer, then [deploy and remove one in your sandbox](/ansible/en/lifecycle/). |
-| [Set up managed HTTPS](/ansible/en/tutorials/managed-https/) | Verify the managed certificate and HTTP-to-HTTPS redirect, then change the TLS policy. |
-| [Test origin health checks](/ansible/en/tutorials/https-health/) | Trigger a failed health check and restore service. |
-| [Validate requests against an OpenAPI schema](/ansible/en/tutorials/https-api/) | Confirm that the load balancer rejects requests with the wrong field type. |
-| [Change HTTPS security settings](/ansible/en/tutorials/https-security/) | Enable, disable, and restore a security control. |
+| Project profile | What it adds | Evidence to collect |
+| --- | --- | --- |
+| [HTTP starter](/ansible/en/tutorials/live-http-example/) (empty profile) | Public HTTP listener, domain and route to the owned pool | Exact API reads, authoritative DNS, expected body and repeat apply. |
+| [`https`](/ansible/en/tutorials/managed-https/) | Managed certificate, redirect and selectable TLS/HSTS settings | Trusted HTTPS, same-path redirect and positive HSTS max-age when enabled. |
+| [`https-health`](/ansible/en/tutorials/https-health/) | Named HTTP health check attached to the pool | Observe the failed probe, single-origin 503, restored pool health and expected body. |
+| [`https-api`](/ansible/en/tutorials/https-api/) | Exact Swagger version, API definition and request-body validation | An integer reaches the origin. The wrong type returns 403 in block mode and reaches the origin when disabled. |
+| [`https-waf`](/ansible/en/tutorials/https-security/) | Owned blocking firewall plus listener attachment | Read firewall mode and attachment and verify ordinary traffic. |
+| [`https-api-discovery`](/ansible/en/tutorials/https-security/) | Passive discovery on the listener | Read the selected discovery choice and verify availability. |
+| [`https-rate-limit`](/ansible/en/tutorials/https-security/) | Listener-wide token bucket | Read limit and scope and verify an under-limit response. |
+| [`https-ip-reputation`](/ansible/en/tutorials/https-security/) | Reputation category selection | Read the configured categories and verify ordinary traffic. |
+| [`https-malicious-user-detection`](/ansible/en/tutorials/https-security/) | Detection on the listener | Read the enabled choice and verify availability. Detection evidence requires a corresponding event. |
 
 [Browse the guides as plain text](/ansible/_llms-txt/en/tutorials.txt)
 

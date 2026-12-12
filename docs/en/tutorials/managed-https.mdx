@@ -9,57 +9,20 @@ This example uses a dedicated origin pool and a public load balancer with
 an XC-managed certificate on port 443. The load balancer redirects HTTP
 requests to HTTPS.
 
-## Running configuration
-
-[Open the live example](https://ansible-https.f5-sales-demo.com/).
-The deployment uses the controlled HTTP demo origin on port 80 in the
-`ansible` namespace of `f5-sales-demo`.
-
-| Setting | Verified value |
-| --- | --- |
-| Run ID and ownership label | `live-tls` |
-| Load balancer | `ansible-live-tls-https` |
-| Origin pool | `ansible-live-tls-pool` |
-| Public listener | XC-managed certificate on port 443 with HTTP-to-HTTPS redirection |
-
-The public root returns HTTP 200 with the controlled demo response. On 2026-12-08, independent API reads confirmed the explicit
-references and ownership label. Both authoritative nameservers answered
-for the hostname, the served certificate was trusted for it, and repeat
-apply reported `changed=0`. Use a separate hostname and
-run ID for the sandbox exercises.
-
-## Prerequisites
-
-Set up the controller and load the API token. Choose a hostname in an
-XC-managed public zone available to the namespace for DNS and certificate
-issuance. Use a controlled HTTP origin with a known verification response.
-[Controller setup](/ansible/en/quickstart/#prepare-the-controller)
+Compared with HTTP, `https.json` selects the `https_auto_cert` listener
+with port 443, redirect, HSTS setting, and TLS policy. It retains the
+dedicated cleartext origin pool. Use a hostname in a managed zone for DNS
+and certificate issuance. [Published HTTPS endpoint](https://ansible-https.f5-sales-demo.com/)
 
 ## Preview and apply
 
-Create a fresh private project from the checkout root and copy the
-[`https.json`](/ansible/_data/ansible-examples/https.json) profile to select
-the listener and TLS defaults.
-
-```sh
-project="$(mktemp -d "${TMPDIR:-/tmp}/xc-https.XXXXXXXX")"
-cp -R examples/xc-http/. "$project/"
-cp examples/profiles/https.json "$project/profile.json"
-cd "$project"
-```
-
-Edit `pilot-vars.json` as described in the [quickstart](/ansible/en/quickstart/#copy-and-preview).
+Follow the [controller, copy, and preview steps](/ansible/en/quickstart/#copy-and-preview)
+with `profile=https`. The profile supplies these listener settings.
 
 ```json file=../../_data/ansible-examples/https.json
 ```
 
-```sh
-ansible-playbook -i inventory.yml apply.yml --check
-ansible-playbook -i inventory.yml apply.yml
-ansible-playbook -i inventory.yml inspect.yml
-ansible-playbook -i inventory.yml verify.yml
-ansible-playbook -i inventory.yml apply.yml
-```
+Run the [apply, verify, and repeat sequence](/ansible/en/lifecycle/#apply-and-verify).
 
 Preview should report two creates and leave both resources absent. Apply
 creates `ansible-<run-id>-pool` and `ansible-<run-id>-https`. Verify checks
@@ -73,11 +36,11 @@ should report `changed=0`.
 
 Set `SANDBOX_HOST` to the hostname from `pilot-vars.json` and
 `SANDBOX_PATH` to the verification path, including the leading slash.
-Query every delegated nameserver for the zone. The following example uses
-the `f5-sales-demo.com` authorities and leaves the HTTP redirect unfollowed.
+Set `SANDBOX_ZONE` to your delegated zone and query each authoritative server.
+Leave the redirect unfollowed to inspect its destination.
 
 ```sh
-for nameserver in $(dig +short NS f5-sales-demo.com); do
+for nameserver in $(dig +short NS "$SANDBOX_ZONE"); do
   dig @"$nameserver" "$SANDBOX_HOST" A +norecurse +noall +answer
 done
 curl --silent --show-error --dump-header - --output /dev/null \
@@ -102,9 +65,8 @@ In `profile.json`, set `xc_add_hsts` to `true` and
 `xc_tls_policy` to `medium_security`. Preview should report one load
 balancer replacement. Apply, verify the resulting configuration and HSTS
 header, and apply again to check convergence. Restore `false` and
-`default_security` and repeat the same steps. The replacement sends only
-the selected TLS policy together with the current `resource_version` and
-preserves unrelated writable settings.
+`default_security` and repeat the same steps. The replacement removes conflicting TLS choices, preserves unrelated
+writable settings and sends the current `resource_version`.
 
 Use `curl --tlsv1.2 --tls-max 1.2` and
 `curl --tlsv1.3 --tls-max 1.3` with the HTTPS URL to record which protocol

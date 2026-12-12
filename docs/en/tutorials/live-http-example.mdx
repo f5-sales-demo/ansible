@@ -1,49 +1,27 @@
 ---
 title: View the live HTTP example
-description: See a running HTTP load balancer, then follow the steps to deploy one in your sandbox.
+description: Trace the fields and evidence for the HTTP starter.
 sidebar:
   order: 1
 ---
 
-Open the public endpoint to see the demo response through the deployed HTTP
-load balancer. [Live HTTP example](http://ansible.f5-sales-demo.com/)
+The empty `profile.json` selects an HTTP listener on port 80 with
+`dns_volterra_managed` and `advertise_on_public_default_vip`. The role owns
+the domain list and default route to its pool, including the weight and
+priority. The pool owns its origin-server list, port and cleartext transport.
+[Resource definitions](/ansible/en/reference/role-source/#resource-definitions)
 
 ## Running configuration
 
-The deployment uses the published Ansible playbooks in the `ansible`
-namespace of the `f5-sales-demo` tenant.
-
-| Setting | Live value |
-| --- | --- |
-| Run ID | `live` |
-| Public hostname | `ansible.f5-sales-demo.com` |
-| Load balancer | `ansible-live-http` with an HTTP listener on port `80` and a public default VIP |
-| Origin pool | `ansible-live-pool` with one controlled HTTP demo origin on port `80` |
-| Default route | The origin pool has weight `1` and priority `1` |
-| DNS | F5 Distributed Cloud manages the public record in `f5-sales-demo.com` |
-| Verification path | `/` returns HTTP `200` with the expected origin response |
-
-The playbooks use the `ansible-pilot: live` label to identify both resources.
-
-[Current Ansible playbooks](https://github.com/f5-sales-demo/ansible/tree/main/examples/xc-http)
+The published example uses run ID `live`, load balancer `ansible-live-http`
+and origin pool `ansible-live-pool`. Its public root serves the controlled
+demo origin. [HTTP endpoint](http://ansible.f5-sales-demo.com/)
 
 ## Verify the public response
 
-Request the root path from a system with public network access.
+Use a separate hostname and run ID in your sandbox. Confirm the exact object
+identities and pool reference, query authoritative DNS for the hostname, and
+GET the public path. Compare the status and body with the expected origin
+response. A repeat apply should report `changed=0`.
 
-```sh
-curl --fail --silent --show-error --max-time 15 http://ansible.f5-sales-demo.com/
-```
-
-The endpoint serves the demo origin's HTML. On December 8, 2026, the
-verification playbook and an independent HTTP request matched the expected
-response. Independent API reads confirmed the namespace and both resources,
-and both delegated authoritative nameservers returned the public record.
-A repeat apply reported `changed=0`.
-
-## Run the tutorial in your sandbox
-
-Use a separate sandbox hostname and run ID for the create, update, and teardown
-exercises. Start with the [quickstart](/ansible/en/quickstart/) and follow the
-[HTTP lifecycle](/ansible/en/lifecycle/). The public example stays available
-as a reference while you run those steps.
+[Copy and preview the starter](/ansible/en/quickstart/) · [Apply, update, and remove it](/ansible/en/lifecycle/)

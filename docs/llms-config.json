@@ -1,15 +1,6 @@
 {
-  "promote": [
-    "index",
-    "quickstart",
-    "lifecycle",
-    "tutorials/live-http-example",
-    "tutorials/managed-https",
-    "tutorials/https-health",
-    "tutorials/https-api",
-    "tutorials/https-security"
-  ],
-  "exclude": ["en/best-practices{,/**}"],
+  "promote": ["quickstart", "lifecycle", "concepts/common-controls", "best-practices/design-a-collection"],
+  "exclude": ["en/tutorials{,/**}", "en/reference/role-source"],
   "minify": {
     "whitespace": false,
     "caution": false,

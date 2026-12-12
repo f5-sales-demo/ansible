@@ -21,9 +21,8 @@ scope in the endpoint schema before building the URL or request body.
 
 ## Credentials and transport
 
-Export `F5XC_API_TOKEN` with your credential loader on the controller. The HTTP
-role reads it from the environment and sends it in the `Authorization` header
-with the `APIToken` scheme. Keep credentials out of project inputs, inventories,
+Load the [controller credential](/ansible/en/quickstart/#prepare-the-controller).
+The role sends it in the `Authorization` header with the `APIToken` scheme. Keep credentials out of project inputs, inventories,
 command arguments, committed files, and request logs.
 
 Use HTTPS with certificate verification. The HTTP role uses
@@ -34,16 +33,9 @@ the public endpoint probe unauthenticated and separate from the tenant API.
 
 ## Ownership and responses
 
-Use unique names and record the tenant, namespace, name, and ownership marker
-for each resource in the run. The HTTP role checks the resource's exact
-identity and the `ansible-pilot` label before a replace or delete. Stop on a
-mismatch and investigate ownership.
-
-Accept only the status codes the operation documents and validate the
-response shape. Treat a scoped `404` on an exact-name read as absence, and
-distinguish it from an authorization or transport failure. A returned object
-can contain computed fields and defaults. Use the writable form and the
-operation's concurrency token for [replacement](/ansible/en/lifecycle/#how-updates-work).
+Bind each request to the selected tenant, namespace and resource identity.
+Use the [lifecycle decision table](/ansible/en/lifecycle/#how-updates-work)
+for ownership, status handling, preview, and writable replacement.
 
 Use `no_log: true` on tasks that handle secrets, raw responses, or request
 bodies. Report only the request method, scoped resource identity, status,
