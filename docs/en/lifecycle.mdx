@@ -60,6 +60,13 @@ for an apply or teardown that needs a write, and gate the write on
    differs or the read fails, stop before any retry. If two actors remove the same object, a 404 on DELETE followed by confirmed
    absence reports no change.
 
+Ansible evaluates a block's `when` for each enclosed task. Keep the
+operation selected before writing separate from the result of comparing
+readback. The role includes the write tasks conditionally
+and keeps the selected operation available for confirmation and change reporting.
+Run preview and apply against a fixture to exercise Jinja expressions in
+included tasks and verify the recap after readback.
+
 [Comparison, merge templates, write and readback tasks](/ansible/en/reference/role-source/)
 · [Failed request](/ansible/en/troubleshooting/diagnose-requests/)
 · [Ambiguous write](/ansible/en/troubleshooting/recover-write/)
