@@ -37,6 +37,56 @@ The delivery, health-check and firewall schemas are in
 [virtual.json](https://github.com/f5-sales-demo/api-specs-enriched/blob/main/docs/specifications/api/virtual.json).
 The API definition schema is in [api.json](https://github.com/f5-sales-demo/api-specs-enriched/blob/main/docs/specifications/api/api.json).
 
+### Attach an HTTP health check to an existing pool
+
+Use the pool's exact existing name. The following example creates a check
+named `example-origin-health` in `example-sandbox`. Send this POST body to
+the `healthchecks` collection.
+
+```yaml
+metadata:
+  name: example-origin-health
+  namespace: example-sandbox
+  labels:
+    ansible-pilot: example-run
+spec:
+  interval: 10
+  timeout: 3
+  healthy_threshold: 2
+  unhealthy_threshold: 2
+  http_health_check:
+    path: /healthz
+    expected_status_codes: ["200"]
+    use_origin_server_name: {}
+```
+
+The timing values are integers in seconds. The thresholds are integer
+probe counts. The HTTP status codes are strings. `use_origin_server_name`
+chooses the origin server name as the Host header and replaces the
+alternative `host_header`.
+
+For a pool with no existing attachment, add this field to its writable
+`replace_form.spec` and send the complete replacement with the pool's
+writable metadata and current `resource_version`.
+
+```yaml
+healthcheck:
+  - name: example-origin-health
+    namespace: example-sandbox
+```
+
+Read both exact targets before writing. Require ownership of the existing
+pool and any existing check. Stop if the pool references a different check.
+Create and confirm the check before replacing the pool. After each write,
+read back the exact item and confirm the intended managed state. For teardown,
+remove this project's `healthcheck` field from the writable pool spec and
+confirm detachment before deleting the check. Verify the pool still exists
+and the exact check GET returns 404. Preview runs these decisions with zero
+writes. A repeat apply or teardown with matching state reports `changed=0`.
+
+[Health-check and origin-pool schemas](https://github.com/f5-sales-demo/api-specs-enriched/blob/main/docs/specifications/api/virtual.json)
+· [Health profile](/ansible/en/tutorials/https-health/)
+
 ### Versioned Swagger storage
 
 Use `/api/object_store/namespaces/{namespace}/stored_objects/swagger` as the
