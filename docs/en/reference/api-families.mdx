@@ -90,14 +90,125 @@ writes. A repeat apply or teardown with matching state reports `changed=0`.
 ### Versioned Swagger storage
 
 Use `/api/object_store/namespaces/{namespace}/stored_objects/swagger` as the
-collection. GET it with `name={name}&query_type=EXACT_MATCH&latest_version_only=false`.
-PUT the document at `/{name}` under that collection. Resolve its concrete
-version from the listing, then GET `/{name}/{version}` and confirm the identity
-and content digest. The role binds that version to a project receipt and the
-API definition. Delete consumers first, then DELETE the exact stored version,
-confirm its 404, and check for an empty exact-name listing. The storage version
-identifies uploaded content. Configuration PUTs use each object's own
-`resource_version`. [Storage schema](https://github.com/f5-sales-demo/api-specs-enriched/blob/main/docs/specifications/api/object_storage.json)
+collection. The named item is the collection plus `/{name}`. Its exact
+version URL is the named item plus `/{version}`. This storage version
+identifies uploaded content. Config objects such as API definitions use a
+separate `resource_version` for replacement.
+
+#### Upload and list
+
+Read the local OpenAPI file with `ansible.builtin.slurp`. Use the original
+UTF-8 text in `string_value`, including its whitespace and trailing newline.
+The PUT to the named item uses a JSON body shaped like this YAML mapping.
+
+```yaml
+namespace: example-sandbox
+name: example-swagger
+object_type: swagger
+content_format: json
+string_value: "{{ xc_swagger_document.content | b64decode }}"
+```
+
+GET the collection with `name={name}&query_type=EXACT_MATCH&latest_version_only=false`.
+An empty `items` array means the exact name is absent. This project accepts a
+complete listing with at most one item and one version. The returned name can
+be bare or scoped. Reject incomplete coverage, conflicting names and multiple
+versions, and use a validated single path component for the version.
+
+```json
+{
+  "items": [
+    {
+      "name": "example-sandbox/example-swagger",
+      "versions": [{"version": "example-v1"}]
+    }
+  ]
+}
+```
+
+#### Confirm the exact version
+
+GET the exact version URL. Expect `metadata` with the namespace, bare name,
+version and full URL. The response carries either `string_value` with the
+original text or `bytes_value` with base64 content.
+
+```json
+{
+  "metadata": {
+    "namespace": "example-sandbox",
+    "name": "example-swagger",
+    "version": "example-v1",
+    "url": "https://tenant.example.com/api/object_store/namespaces/example-sandbox/stored_objects/swagger/example-swagger/example-v1"
+  },
+  "string_value": "<original document text>"
+}
+```
+
+Default each optional content field to `none` before testing its type. The
+tracked task checks identity and verifies that exactly one representation is
+present. It hashes the original text or compares the base64 value with the
+local file returned by `slurp`. Use an independent GET even when the upload
+reports success.
+
+```yaml file=../../_data/ansible-examples/swagger-readback.yml
+```
+
+#### Bind the receipt and API definition
+
+Serialize mutations from one project directory. Use a private
+`.swagger-receipt.json` with mode `0600` and fields `origin`, `namespace`, `name`, `sha256`
+and `version`. Read and check the existing API definition and the exact-name
+listing before the first mutation. Persist intent with a null `version`
+before uploading. On success or an ambiguous reply, list the name again,
+read the exact stored version and verify the content. A pending receipt can
+recover the matching upload later. Stop on conflicting storage or receipt
+identity. Keep unresolved intent for inspection before another upload. A
+definitive rejection such as HTTP 409 clears the pending intent for that
+attempt.
+
+When loading a receipt, compare its scope and digest with the project inputs.
+In this task, `expected_identity` holds `origin`, `namespace`, `name`, and
+`sha256`. `receipt` holds those four fields and `version`. Keep each
+`assert.that` entry a YAML string. Use a folded scalar for expressions with
+mapping syntax such as a colon followed by a space.
+
+```yaml
+- name: Check the receipt binding
+  ansible.builtin.assert:
+    that:
+      - receipt is mapping
+      - receipt.version is defined
+      - >-
+        (receipt | dict2items | rejectattr('key', 'equalto', 'version') | items2dict)
+        == expected_identity
+    quiet: true
+```
+
+Record the verified version in the receipt before writing its consumer. For
+strict schema origin, use this API definition spec. The competing schema
+choice is `mixed_schema_origin`. Use the full exact-version URL in
+`swagger_specs`.
+
+```yaml
+spec:
+  strict_schema_origin: {}
+  swagger_specs:
+    - https://tenant.example.com/api/object_store/namespaces/example-sandbox/stored_objects/swagger/example-swagger/example-v1
+```
+
+Read back the definition to confirm the reference. Repeat apply reuses a
+verified version and reports `changed=0` when configuration matches. In
+check mode, report a planned upload when the name is absent and leave both
+storage and the receipt untouched. A pending or planned version gives no
+usable reference to attach.
+
+Confirm all consumers are absent before deleting the receipt-bound exact
+version. Even after an ambiguous delete response, require an exact GET
+returning 404 and an empty exact-name listing. Clear the receipt only when
+both reads confirm absence. Keep it on failed or inconclusive readback.
+
+[Storage schema](https://github.com/f5-sales-demo/api-specs-enriched/blob/main/docs/specifications/api/object_storage.json)
+· [API definition schema](https://github.com/f5-sales-demo/api-specs-enriched/blob/main/docs/specifications/api/api.json)
 · [OpenAPI profile and receipt recovery](/ansible/en/tutorials/https-api/)
 
 ## Other API families
