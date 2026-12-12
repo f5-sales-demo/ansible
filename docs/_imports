@@ -23,3 +23,16 @@ examples/xc-http/roles/xc_http_pilot/tasks/swagger-readback.yml -> ansible-examp
 examples/xc-http/roles/xc_http_pilot/tasks/swagger-upload.yml -> ansible-examples/swagger-upload.yml
 examples/xc-http/roles/xc_http_pilot/tasks/swagger-versions.yml -> ansible-examples/swagger-versions.yml
 examples/xc-http/roles/xc_http_pilot/tasks/swagger.yml -> ansible-examples/swagger.yml
+examples/xc-http/roles/xc_http_pilot/vars/main.yml -> ansible-examples/role-vars.yml
+examples/xc-http/roles/xc_http_pilot/tasks/main.yml -> ansible-examples/role-main.yml
+examples/xc-http/roles/xc_http_pilot/tasks/reconcile.yml -> ansible-examples/reconcile.yml
+examples/xc-http/roles/xc_http_pilot/tasks/read.yml -> ansible-examples/read.yml
+examples/xc-http/roles/xc_http_pilot/tasks/compare.yml -> ansible-examples/compare.yml
+examples/xc-http/roles/xc_http_pilot/templates/changed-fields.json.j2 -> ansible-examples/changed-fields.json.j2
+examples/xc-http/roles/xc_http_pilot/templates/compatible-spec.json.j2 -> ansible-examples/compatible-spec.json.j2
+examples/xc-http/roles/xc_http_pilot/tasks/write.yml -> ansible-examples/write.yml
+examples/xc-http/roles/xc_http_pilot/tasks/certificate-status.yml -> ansible-examples/certificate-status.yml
+examples/xc-http/roles/xc_http_pilot/tasks/verify-https.yml -> ansible-examples/verify-https.yml
+examples/xc-http/roles/xc_http_pilot/tasks/verify-api.yml -> ansible-examples/verify-api.yml
+examples/xc-http/roles/xc_http_pilot/tasks/observe.yml -> ansible-examples/observe.yml
+examples/xc-http/roles/xc_http_pilot/tasks/resource.yml -> ansible-examples/resource.yml

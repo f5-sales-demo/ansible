@@ -5,8 +5,10 @@ sidebar:
   order: 2
 ---
 
-A connection failure or server error can occur after the API accepts a
-write. Use the same project directory, tenant, namespace, and run ID as
+A timeout, lost response, or HTTP 500, 502, 503, or 504 can occur after XC
+accepts a write. The configuration role attempts one write and reads back
+the exact item. For a definitive rejection such as 403 or 409, use the
+[request diagnosis table](/ansible/en/troubleshooting/diagnose-requests/). Use the same project directory, tenant, namespace, and run ID as
 the original run. Inspect the object, then preview any remaining changes.
 
 ```sh

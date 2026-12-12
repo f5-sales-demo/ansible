@@ -23,5 +23,5 @@ ansible-playbook -i inventory.yml inspect.yml
 | Ownership mismatch | Resolve which run or operator owns the exact resource before proceeding. |
 
 Record the operation, scope, and redacted status using the
-[common API controls](/ansible/en/concepts/common-controls/). If the failure
-occurred after sending a write, [reconcile it by reading](/ansible/en/troubleshooting/recover-write/).
+[common API controls](/ansible/en/concepts/common-controls/). If a timeout, lost response, or server error leaves the outcome uncertain,
+[read the exact object before retry](/ansible/en/troubleshooting/recover-write/).

@@ -17,11 +17,45 @@ replace paths often use `{metadata.namespace}` and `{metadata.name}` where
 read paths use `{namespace}` and `{name}`. Bind those parameters to the
 same intended scope and name. Paths start at the tenant HTTPS origin.
 
-The [HTTP lifecycle](/ansible/en/lifecycle/) is the runnable tutorial. The other
-families are reference workflows. Check access, prerequisites, and
-operation-specific schemas before adapting the role.
+## Contracts exercised by the role
 
-## Scope and credentials
+For the five configuration kinds below, prefix the kind with
+`/api/config/namespaces/{namespace}/`. POST to that collection for create.
+Append `/{name}` for GET, PUT, and DELETE. Each PUT carries the top-level
+`resource_version` from a fresh exact GET with `response_format=2`.
+The controller first confirms namespace visibility with `GET /api/web/namespaces`.
+
+| Kind | Owned fields and dependency | Example and verification |
+| --- | --- | --- |
+| `origin_pools` | Server list, port, cleartext transport, endpoint port choice and optional health-check reference | Every project reads back the pool. A request through the listener checks the expected origin body. |
+| `http_loadbalancers` | Domains, default route pools with weight and priority, listener, public VIP and profile-specific fields | HTTP checks the public body. Managed TLS adds trusted HTTPS, same-path redirect and HSTS when selected. |
+| `healthchecks` | HTTP probe path, expected code, timing and thresholds on the check referenced by the pool | Health profile changes the probe path and observes the single origin going unhealthy and recovering. |
+| `app_firewalls` | Blocking mode and default detection settings on the firewall referenced by the WAF listener | WAF checks the attachment, saved firewall settings and ordinary traffic. |
+| `api_definitions` | Strict schema origin and a `swagger_specs` reference to an exact stored version | OpenAPI attaches the definition to the listener. A valid integer reaches the origin. The wrong type returns 403 in block mode. |
+
+The delivery, health-check and firewall schemas are in
+[virtual.json](https://github.com/f5-sales-demo/api-specs-enriched/blob/main/docs/specifications/api/virtual.json).
+The API definition schema is in [api.json](https://github.com/f5-sales-demo/api-specs-enriched/blob/main/docs/specifications/api/api.json).
+
+### Versioned Swagger storage
+
+Use `/api/object_store/namespaces/{namespace}/stored_objects/swagger` as the
+collection. GET it with `name={name}&query_type=EXACT_MATCH&latest_version_only=false`.
+PUT the document at `/{name}` under that collection. Resolve its concrete
+version from the listing, then GET `/{name}/{version}` and confirm the identity
+and content digest. The role binds that version to a project receipt and the
+API definition. Delete consumers first, then DELETE the exact stored version,
+confirm its 404, and check for an empty exact-name listing. The storage version
+identifies uploaded content. Configuration PUTs use each object's own
+`resource_version`. [Storage schema](https://github.com/f5-sales-demo/api-specs-enriched/blob/main/docs/specifications/api/object_storage.json)
+· [OpenAPI profile and receipt recovery](/ansible/en/tutorials/https-api/)
+
+## Other API families
+
+Use these endpoints to discover operations outside the example lifecycle.
+Confirm their scope, schemas, access and readback before adapting the role.
+
+### Scope and credentials
 
 | Resource or action | Method and path | Scope and lifecycle |
 | --- | --- | --- |
@@ -31,28 +65,14 @@ operation-specific schemas before adapting the role.
 
 See the [controller setup](/ansible/en/quickstart/#prepare-the-controller) for loading an existing API token.
 
-## Application delivery
-
-| Resource | Collection path | Item path |
-| --- | --- | --- |
-| Origin pool | `/api/config/namespaces/{namespace}/origin_pools` | `/api/config/namespaces/{namespace}/origin_pools/{name}` |
-| HTTP load balancer | `/api/config/namespaces/{namespace}/http_loadbalancers` | `/api/config/namespaces/{namespace}/http_loadbalancers/{name}` |
-
-For both resources, use GET and POST on the collection for list and create.
-Use GET, PUT, and DELETE on the item for read, replace, and remove.
-Replacement uses `resource_version` for each object. Set up the controlled
-origin and create the pool before referencing it in the load balancer. Use
-a hostname allowed in the scope, verify the public response, and remove the
-load balancer before deleting the pool.
-
-## DNS
+### DNS
 
 | Resource | Method and path | Scope and lifecycle |
 | --- | --- | --- |
 | DNS zone | `GET` and `POST /api/config/dns/namespaces/{namespace}/dns_zones`. `GET`, `PUT`, and `DELETE /api/config/dns/namespaces/{namespace}/dns_zones/{name}`. | Use the zone's namespace and an identity allowed to manage it. Zone replacement uses `resource_version`. Verify delegation and authoritative answers before changing consumers. |
 | Record set | `POST /api/config/dns/namespaces/system/dns_zones/{dns_zone_name}/rrsets/{group_name}`. `GET`, `PUT`, and `DELETE` at that path plus `/{record_name}/{type}`. | The route uses `system`. Start with an existing zone and select the record group, name, and type. Use the record set's own `resource_version` for replace. Review TTLs when planning cutover or cleanup. |
 
-## Certificates
+### Certificates
 
 Use `GET` and `POST` at `/api/config/namespaces/{namespace}/certificates`
 to list and create. Append `/{name}` for item GET, PUT, and DELETE.
@@ -63,17 +83,7 @@ Detach consumers or move them to a replacement before removal. Revocation
 and issuance retry are distinct POST actions at the item path plus
 `/revoke` and `/retry`, respectively.
 
-## Application protection
-
-Use `GET` and `POST` at `/api/config/namespaces/{namespace}/app_firewalls`
-to list and create. Append `/{name}` for item GET, PUT, and DELETE.
-Use a namespace available to the HTTP load balancer. Firewall replacement
-uses `resource_version`. Review the intended enforcement mode before
-attaching the firewall. Verify the reference and expected application
-behavior in an authorized sandbox. Remove the reference before deleting
-the firewall.
-
-## Networking and sites
+### Networking and sites
 
 | Resource | Collection path | Item path |
 | --- | --- | --- |
@@ -88,7 +98,7 @@ readback establishes the desired configuration. Verify node registration,
 operational health, and connectivity separately. Drain or detach dependent
 workloads and verify decommissioning before removing shared network objects.
 
-## Observability
+### Observability
 
 Use `POST /api/data/namespaces/{namespace}/app_security/metrics` to query
 security event metrics. Choose a permitted application namespace and a

@@ -14,6 +14,8 @@ import ssl
 import subprocess
 import sys
 import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Event, Thread
@@ -25,20 +27,21 @@ EXAMPLES = ROOT / "examples"
 PROJECT = EXAMPLES / "xc-http"
 FIXTURE = EXAMPLES / "fixtures" / "widget-api" / "openapi.json"
 SAMPLE = EXAMPLES / "xc-http.inputs.json"
-NAMESPACE = "/api/config/namespaces/ansible-sandbox"
-POOL = f"{NAMESPACE}/origin_pools/ansible-sample-1-pool"
-LB = f"{NAMESPACE}/http_loadbalancers/ansible-sample-1-http"
-HTTPS_LB = f"{NAMESPACE}/http_loadbalancers/ansible-sample-1-https"
-HEALTH = f"{NAMESPACE}/healthchecks/ansible-sample-1-health"
+MOCK_NAMESPACE = "example-sandbox"
+CONFIG_PATH = f"/api/config/namespaces/{MOCK_NAMESPACE}"
+POOL = f"{CONFIG_PATH}/origin_pools/ansible-sample-1-pool"
+LB = f"{CONFIG_PATH}/http_loadbalancers/ansible-sample-1-http"
+HTTPS_LB = f"{CONFIG_PATH}/http_loadbalancers/ansible-sample-1-https"
+HEALTH = f"{CONFIG_PATH}/healthchecks/ansible-sample-1-health"
 POOL_COLLECTION = POOL.rsplit("/", 1)[0]
 LB_COLLECTION = LB.rsplit("/", 1)[0]
 HEALTH_COLLECTION = HEALTH.rsplit("/", 1)[0]
-API_DEFINITION_COLLECTION = f"{NAMESPACE}/api_definitions"
+API_DEFINITION_COLLECTION = f"{CONFIG_PATH}/api_definitions"
 API_DEFINITION = f"{API_DEFINITION_COLLECTION}/ansible-sample-1-api"
-WAF_COLLECTION = f"{NAMESPACE}/app_firewalls"
+WAF_COLLECTION = f"{CONFIG_PATH}/app_firewalls"
 WAF = f"{WAF_COLLECTION}/ansible-sample-1-waf"
 SWAGGER_COLLECTION = (
-    "/api/object_store/namespaces/ansible-sandbox/stored_objects/swagger"
+    f"/api/object_store/namespaces/{MOCK_NAMESPACE}/stored_objects/swagger"
 )
 SWAGGER_NAME = "ansible-sample-1-swagger"
 SWAGGER = f"{SWAGGER_COLLECTION}/{SWAGGER_NAME}"
@@ -131,11 +134,11 @@ class XCHandler(BaseHTTPRequestHandler):
                 "latest_version_only": ["false"],
             }
             versions = [{"version": version} for version in api.swagger]
-            items = [{"name": f"ansible-sandbox/{SWAGGER_NAME}", "versions": versions}]
+            items = [{"name": f"{MOCK_NAMESPACE}/{SWAGGER_NAME}", "versions": versions}]
             self.respond(200, {"items": items if versions else []})
         elif method == "PUT" and path == SWAGGER:
             request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-            assert request["namespace"] == "ansible-sandbox"
+            assert request["namespace"] == MOCK_NAMESPACE
             assert request["name"] == SWAGGER_NAME
             assert request["object_type"] == "swagger"
             assert request["content_format"] == "json"
@@ -161,7 +164,7 @@ class XCHandler(BaseHTTPRequestHandler):
     def read_object(self, path: str, want_form: bool) -> None:
         api = self.server
         if path == "/api/web/namespaces":
-            self.respond(200, {"items": [{"name": "ansible-sandbox"}]})
+            self.respond(200, {"items": [{"name": MOCK_NAMESPACE}]})
             return
         if path not in api.objects:
             self.respond(404)
@@ -263,7 +266,7 @@ def tool_path(name: str) -> str:
 def storage_record(api: XCServer, text: str) -> dict:
     return {
         "metadata": {
-            "namespace": "ansible-sandbox",
+            "namespace": MOCK_NAMESPACE,
             "name": SWAGGER_NAME,
             "version": VERSION,
             "url": api.origin + EXACT_SWAGGER,
@@ -279,7 +282,7 @@ class PlaybookRunner:
         self.scratch = scratch
         self.server = server
         inputs = json.loads(SAMPLE.read_text(encoding="utf-8"))
-        inputs["apiUrl"] = server.origin
+        inputs.update(apiUrl=server.origin, namespace=MOCK_NAMESPACE)
         self.inputs = scratch / "inputs.json"
         self.inputs.write_text(json.dumps(inputs), encoding="utf-8")
         config = scratch / "ansible.cfg"
@@ -303,7 +306,7 @@ class PlaybookRunner:
         self.params = json.loads(
             (self.project / "pilot-vars.json").read_text(encoding="utf-8")
         )
-        self.edit_site(xc_api_url=self.server.origin)
+        self.edit_site(xc_api_url=self.server.origin, xc_namespace=MOCK_NAMESPACE)
         if example != "http":
             shutil.copyfile(
                 EXAMPLES / "profiles" / f"{example}.json", self.project / "profile.json"
@@ -342,7 +345,7 @@ class PlaybookRunner:
         assert (self.project / "openapi.json").read_bytes() == FIXTURE.read_bytes()
 
     def invoke(self, playbook: str, *flags: str) -> tuple[int, str]:
-        # This executes only the copied fixture playbooks.
+        # The caller selects the project containing the reviewed playbook.
         result = subprocess.run(  # noqa: S603
             [self.ansible, "-i", "inventory.yml", f"{playbook}.yml", *flags],
             cwd=self.project,
@@ -498,7 +501,7 @@ def health_campaign(run: PlaybookRunner, server: XCServer) -> None:
     )
     run("apply", changed=0)
     assert server.objects[POOL]["spec"]["healthcheck"] == [
-        {"name": "ansible-sample-1-health", "namespace": "ansible-sandbox"}
+        {"name": "ansible-sample-1-health", "namespace": MOCK_NAMESPACE}
     ]
     profile = run.project / "profile.json"
     options = json.loads(profile.read_text(encoding="utf-8"))
@@ -556,7 +559,7 @@ def swagger_campaign(run: PlaybookRunner, server: XCServer) -> None:
     doc = (run.project / "openapi.json").read_bytes()
     record = {
         "origin": server.origin,
-        "namespace": "ansible-sandbox",
+        "namespace": MOCK_NAMESPACE,
         "name": SWAGGER_NAME,
         "sha256": hashlib.sha256(doc).hexdigest(),
         "version": VERSION,
@@ -686,7 +689,8 @@ def legacy_campaign(run: PlaybookRunner) -> None:
     run.env.pop("XCSH_API_TOKEN")
 
 
-def campaign(scratch: Path) -> None:
+@contextmanager
+def mock_controller(scratch: Path) -> Iterator[PlaybookRunner]:
     certificate = scratch / "cert.pem"
     key = scratch / "key.pem"
     # Generate a test-owned certificate for the loopback listener.
@@ -718,17 +722,21 @@ def campaign(scratch: Path) -> None:
         server.socket = context.wrap_socket(server.socket, server_side=True)
         thread = Thread(target=server.serve_forever, daemon=True)
         thread.start()
-        runner = PlaybookRunner(scratch, certificate, server)
         try:
-            http_campaign(runner, server)
-            https_campaign(runner, server)
-            health_campaign(runner, server)
-            security_campaign(runner, server)
-            swagger_campaign(runner, server)
-            legacy_campaign(runner)
+            yield PlaybookRunner(scratch, certificate, server)
         finally:
             server.shutdown()
             thread.join()
+
+
+def campaign(scratch: Path) -> None:
+    with mock_controller(scratch) as runner:
+        http_campaign(runner, runner.server)
+        https_campaign(runner, runner.server)
+        health_campaign(runner, runner.server)
+        security_campaign(runner, runner.server)
+        swagger_campaign(runner, runner.server)
+        legacy_campaign(runner)
 
 
 if __name__ == "__main__":

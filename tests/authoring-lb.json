@@ -1,0 +1,22 @@
+{
+  "metadata": {
+    "name": "ansible-sample-1-http",
+    "namespace": "example-sandbox",
+    "labels": { "ansible-pilot": "sample-1", "team": "example" },
+    "description": "Shared sandbox listener"
+  },
+  "spec": {
+    "domains": ["pilot.example.com"],
+    "http": { "port": 80, "dns_volterra_managed": true },
+    "default_route_pools": [
+      {
+        "pool": { "name": "ansible-sample-1-pool", "namespace": "example-sandbox", "tenant": "" },
+        "weight": 1,
+        "priority": 1
+      }
+    ],
+    "advertise_on_public_default_vip": {},
+    "disable_waf": {}
+  },
+  "resource_version": "fixture-r7"
+}

@@ -18,8 +18,9 @@ authentication, status handling, and version logic in `plugins/module_utils/`.
 Keep API-specific request fields and comparison rules with the
 resource module.
 
-- Use fully qualified collection names such as
-  `example.xc.origin_pool_info` and `example.xc.origin_pool` in playbooks.
+- An illustrative collection might expose `example.xc.origin_pool_info` and
+  `example.xc.origin_pool`. These names describe a proposed interface. The
+  runnable starter ships a role.
 - Use an information module for list and read operations and a resource
   module for declarative `state: present` or `state: absent`. Expose
   imperative API commands through interfaces named for those actions.
@@ -33,8 +34,17 @@ resource module.
   `galaxy.yml`. Set supported Ansible Core versions in `meta/runtime.yml`.
   Document module options and results alongside implementation.
 
-From the root of a collection in an Ansible development environment, run
-the applicable checks and build the installable artifact:
+For example, a call to the proposed `example.xc.origin_pool` with
+`state: present`, a namespace, name, owner label, origin and port would first
+read that exact pool. Fail on foreign ownership. Return `changed=False` for
+an owned match. For drift in check mode return `changed=True` with the
+managed field names. On apply, merge the desired port into the writable
+spec, carry forward the current version, send one PUT and confirm by GET.
+For `state: absent`, require ownership before DELETE and confirm exact 404.
+Use the [same decision table as the role](/ansible/en/lifecycle/#how-updates-work).
+
+Run the applicable checks and build the installable artifact from the root
+of the collection in an Ansible development environment.
 
 ```sh
 ansible-test sanity
@@ -52,3 +62,34 @@ module names.
 
 See [collection structure](https://docs.ansible.com/projects/ansible/latest/dev_guide/developing_collections_structure.html)
 and [module best practices](https://docs.ansible.com/projects/ansible/latest/dev_guide/developing_modules_best_practices.html).
+
+## Qualify a project generated from the abridged corpus
+
+Give a fresh coding assistant the published [abridged corpus](/ansible/llms-small.txt),
+the [synthetic existing load balancer](https://github.com/f5-sales-demo/ansible/blob/main/tests/authoring-lb.json),
+and the assignment below. Supply only these inputs so the result measures what
+an author can derive from the corpus.
+
+> Write a standalone Ansible project with a localhost `inventory.yml` and an
+> `apply.yml`. Manage only `spec.http.port` on the existing load balancer in
+> the supplied fixture. Set it to integer 8080. The fixture identifies the
+> namespace, name and expected owner. If the object is missing, fail. Read
+> the API origin from the `xc_api_url` extra var and the token from the
+> controller environment. Support check mode and report confirmed changes.
+
+Review the generated project, then run the acceptance check from the checkout
+root in the [pinned controller environment](/ansible/en/quickstart/#prepare-the-controller).
+Set `generated_project` to the directory containing the reviewed playbook.
+
+```sh
+python -m tests.authoring_contract "$generated_project"
+```
+
+The runner starts the existing HTTPS mock on loopback with a temporary trusted
+certificate and synthetic token. It seeds the fixture, changes the owner,
+withholds the writable form, and races the version. It checks the recorded
+methods, exact item reads, final object and Ansible recap. Preview must send
+zero writes. Matching state must yield `changed=0`. Two 503 responses exercise
+both possible outcomes of a PUT. One saves the new port and the other leaves it
+at 80. Each requires an exact GET before another attempt. Count a change
+only when the read confirms the new port.

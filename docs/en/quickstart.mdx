@@ -1,27 +1,16 @@
 ---
 title: Set up and preview a project
-description: Set up the Ubuntu controller, supply sandbox inputs, and preview changes.
+description: Select a reference profile, supply typed inputs, and preview changes from an Ubuntu controller.
 sidebar:
   order: 1
 ---
 
-See the [live HTTP example](/ansible/en/tutorials/live-http-example/) for the
-deployed configuration. Use a separate sandbox hostname and run ID for the
-tutorial.
-
 ## Prepare the controller
 
-Use Ubuntu with Python 3.12 and an authorized F5 Distributed Cloud
-sandbox namespace. Choose a fresh hostname in a DNS zone managed by the tenant
-and available to the namespace. Supply an externally reachable HTTP demo
-origin that you control and the exact HTTP 200 response body for its verification
-path.
-
-:::caution
-Use trusted playbooks and inventories. Ansible can run local code during
-inventory loading, syntax validation, and check mode. This example's preview
-only reads the F5 Distributed Cloud API. See [common API controls](/ansible/en/concepts/common-controls/).
-:::
+Use Ubuntu, Python 3.12, and the repository's pinned Ansible Core. The
+inventory connects to localhost and runs modules with the playbook's Python
+interpreter. Use an existing sandbox namespace, a hostname in an XC-managed
+zone available there, and an externally reachable HTTP origin you control.
 
 ```sh
 git clone https://github.com/f5-sales-demo/ansible.git
@@ -31,62 +20,78 @@ python3.12 -m venv .venv
 python -m pip install -r requirements.txt
 ```
 
-Export `F5XC_API_TOKEN` in the controller environment using your approved
-credential loader. Keep the token out of project files and command arguments.
-Check that the exported value is available without printing it.
+Export `F5XC_API_TOKEN` with the controller's credential loader. The role
+uses the first nonempty value of `F5XC_API_TOKEN` and the legacy
+`XCSH_API_TOKEN`. Keep credentials out of project files and command arguments.
 
 ```sh
 sh -c 'test -n "${F5XC_API_TOKEN:-}"'
 ```
 
+:::caution
+Review the playbooks, inventory, and plugins before use. Ansible can execute
+controller code during inventory loading, syntax checks, and check mode.
+[Connection and logging controls](/ansible/en/concepts/common-controls/)
+:::
+
 <a id="generate-and-preview"></a>
 
 ## Copy and preview
 
-From the checkout root, create a fresh private project. Use a different
-directory for each tutorial.
+From the checkout root, copy the starter into a fresh private project.
+Retain this directory through teardown, including the OpenAPI receipt if used.
 
 ```sh
 project="$(mktemp -d "${TMPDIR:-/tmp}/xc-http.XXXXXXXX")"
 cp -R examples/xc-http/. "$project/"
-cd "$project"
 ```
 
-Keep the project directory through teardown. Edit [`pilot-vars.json`](/ansible/_data/ansible-examples/pilot-vars.json)
-with the tenant HTTPS origin without a trailing slash, existing namespace,
-unique lowercase run ID, public hostname, and controlled origin address and
-port. Set `xc_health_path` to the public verification path and
-`xc_expected_body` to its exact response body.
+For HTTP, keep the empty `profile.json`. For HTTPS, choose one
+[example](/ansible/en/#examples) and set `profile` to its filename stem.
+Run the copy command from the checkout root. Here `https` selects managed TLS.
+
+```sh
+profile=https
+cp "examples/profiles/$profile.json" "$project/profile.json"
+if [ "$profile" = https-api ]; then
+  cp examples/fixtures/widget-api/openapi.json "$project/openapi.json"
+fi
+```
+
+Edit the site inputs in `$project/pilot-vars.json`. The play loads this file
+first, then `profile.json`. Profile values win on duplicate keys. Ansible
+extra vars (`-e`) override both for that invocation. Use consistent inputs
+for apply, verify, and teardown.
+
+| Site input | Type and meaning |
+| --- | --- |
+| `xc_api_url`, `xc_namespace` | Strings. Tenant HTTPS origin without a trailing slash and the existing namespace's DNS label. |
+| `xc_run_id`, `xc_hostname` | Strings. Use a unique 2–41 character lowercase alphanumeric/hyphen ID with alphanumeric ends and a distinct lowercase DNS hostname. |
+| `xc_origin`, `xc_origin_port` | Origin DNS name or IPv4 address as a string, and integer port 1–65535. The origin must differ from the public hostname. |
+| `xc_route_weight` | Integer 1–100, defaults to 1 when omitted. |
+| `xc_health_path`, `xc_expected_body` | Slash-prefixed public path and a nonempty string containing the exact expected HTTP 200 body. |
 
 ```json file=../_data/ansible-examples/pilot-vars.json
 ```
 
-The bundled [`profile.json`](/ansible/_data/ansible-examples/profile.json) is empty for HTTP.
-The HTTPS tutorials show which profile to copy into the project.
-
-```json file=../_data/ansible-examples/profile.json
-```
+These names, hostnames and port 80 are sample values. Supply your own origin
+and its actual response body before applying. With no listener option the role
+uses HTTP. The shipped HTTPS profiles select `xc_listener: https_auto_cert`,
+boolean `xc_add_hsts` (initially false) and string `xc_tls_policy` (initially
+`default_security`). Supported alternatives are `medium_security` and
+`low_security`. Health adds the string `xc_origin_health_path` for the origin
+probe. OpenAPI sets `xc_api_validation` to `block` or `disabled`. Each
+security profile supplies one `xc_security_control` and boolean
+`xc_security_enabled`. Use JSON booleans and numbers for typed fields.
 
 ```sh
+cd "$project"
 ansible-playbook -i inventory.yml apply.yml --syntax-check
 ansible-playbook -i inventory.yml inspect.yml
 ansible-playbook -i inventory.yml apply.yml --check
 ```
 
-Inspection confirms namespace visibility and reads the exact load balancer
-and origin pool names. It reports `changed=0`. A new run ID should show
-both objects absent and two planned creates. Check the planned operations
-before applying. Run the same `ansible-playbook` commands from the private
-project directory when using a coding assistant.
-
-[`inventory.yml`](/ansible/_data/ansible-examples/inventory.yml) selects the local controller.
-
-```yaml file=../_data/ansible-examples/inventory.yml
-```
-
-[`inspect.yml`](/ansible/_data/ansible-examples/inspect.yml) reads the resources and shows the operations needed to converge.
-
-```yaml file=../_data/ansible-examples/inspect.yml
-```
-
-Continue with the [HTTP lifecycle](/ansible/en/lifecycle/).
+Inspection reads the visible namespaces and exact resource names and reports
+`changed=0`. For a fresh HTTP project the preview predicts two creates and
+sends zero writes. Review those decisions, then [apply and verify](/ansible/en/lifecycle/#apply-and-verify).
+[Local inventory](/ansible/_data/ansible-examples/inventory.yml) · [Entry points and role source](/ansible/en/reference/role-source/)
