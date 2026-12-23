@@ -27,9 +27,12 @@ jobs:
       - name: Verify linked issue or authenticated automation
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
+          LINKED_ISSUE_TOKEN: ${{ github.token }}
           RELEASE_AUTOMATION_LOGIN: ${{ vars.RELEASE_AUTOMATION_LOGIN }}
           RENOVATE_GITHUB_APP_BOT_ID: ${{ vars.RENOVATE_GITHUB_APP_BOT_ID }}
         with:
+          retries: 2
+          retry-exempt-status-codes: 400,401,403,404,422
           script: |
             const { owner, repo } = context.repo;
             const group = context.payload.merge_group;
@@ -49,7 +52,13 @@ jobs:
             if (!Number.isSafeInteger(number) || number <= 0) {
               throw new Error("Cannot identify the pull request.");
             }
-            const result = await github.graphql(
+            // Keep the budget in the retry plugin. The pinned action's per-request
+            // budget can make Octokit retry an exempt HTTP status with zero delay.
+            const api = getOctokit(process.env.LINKED_ISSUE_TOKEN, {
+              request: { retries: null },
+              retry: { retries: 2 },
+            });
+            const result = await api.graphql(
               `query($owner: String!, $repo: String!, $number: Int!, $queued: Boolean!) {
                 repository(owner: $owner, name: $repo) {
                   pullRequest(number: $number) {
@@ -72,7 +81,7 @@ jobs:
                   entry.baseCommit?.oid !== group.base_sha) {
                 throw new Error(`PR #${number} is no longer bound to this merge-group SHA and base.`);
               }
-              ({ data: pull } = await github.rest.pulls.get({ owner, repo, pull_number: number }));
+              ({ data: pull } = await api.rest.pulls.get({ owner, repo, pull_number: number }));
               if (pull.state !== "open" || pull.base?.repo?.full_name !== `${owner}/${repo}` ||
                   `refs/heads/${pull.base.ref}` !== group.base_ref) {
                 throw new Error(`PR #${number} is no longer open against the requested merge-group base.`);
@@ -110,7 +119,7 @@ jobs:
                 throw new Error(`Generated release PR #${number} has invalid release metadata.`);
               }
               if (group) {
-                const { data: bump } = await github.rest.git.getCommit({
+                const { data: bump } = await api.rest.git.getCommit({
                   owner, repo, commit_sha: pull.head.sha,
                 });
                 if (bump.parents.length !== 1 || bump.parents[0].sha !== group.base_sha ||
@@ -138,7 +147,7 @@ jobs:
       github.event_name == 'pull_request'
     # No `secrets:` — least privilege. The reusable uses only the automatic
     # GITHUB_TOKEN, so passing repository secrets would over-provision it.
-    uses: f5-sales-demo/docs-control/.github/workflows/super-linter.yml@cf720cfdaec6d665dc59bf2643fb79ba5644dbd8
+    uses: f5-sales-demo/docs-control/.github/workflows/super-linter.yml@d5a0184c26333cabb4396dc0c441a132028251aa
     with:
       rust_edition: ${{ github.repository == 'f5-sales-demo/xcsh' && '2024' || '2021' }}
       classify_xc_minimum_configs: ${{ github.repository == 'f5-sales-demo/terraform-provider-xcsh' }}
@@ -152,7 +161,7 @@ jobs:
     if: github.repository == 'f5-sales-demo/xcsh'
     # No `secrets:` — least privilege. The reusable uses only the automatic
     # GITHUB_TOKEN, so passing repository secrets would over-provision it.
-    uses: f5-sales-demo/docs-control/.github/workflows/super-linter.yml@cf720cfdaec6d665dc59bf2643fb79ba5644dbd8
+    uses: f5-sales-demo/docs-control/.github/workflows/super-linter.yml@d5a0184c26333cabb4396dc0c441a132028251aa
     with:
       rust_edition: ${{ github.repository == 'f5-sales-demo/xcsh' && '2024' || '2021' }}
       classify_xc_minimum_configs: ${{ github.repository == 'f5-sales-demo/terraform-provider-xcsh' }}
